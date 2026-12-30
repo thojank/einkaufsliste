@@ -23,6 +23,7 @@ describe("Thema raten", () => {
     ["Tomatenpflanze", "Baumarkt"],
     ["klopapier", "Drogerien"],
     ["creme fraiche", "Supermarkt"],
+    ["Oatly Barista", "Supermarkt"],
     ["Geschenkband", "Andere"],
     ["Preisschilder", "Andere"],
     ["Eisenwaren", "Andere"],
@@ -83,6 +84,10 @@ describe("Links zu Angeboten", () => {
     ["Klopapier", "toilettenpapier"],
     ["Bio-Gurke", "gurken"],
     ["Käse", "kaese"],
+    ["Hafermilch", "oatly"],
+    ["2 Haferdrinks", "oatly"],
+    ["Oatly Barista", "oatly"],
+    ["Alpro Mandel", "alpro"],
     ["Passierte Tomaten", "passierte-tomaten"],
   ])("%s -> %s", (name, word) =>
     expect(offerLink(name)).toBe(`https://www.meinprospekt.de/angebote/${word}`));

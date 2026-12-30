@@ -96,7 +96,7 @@ ul.list {
   border-radius: .75rem;
   overflow: hidden;
 }
-ul.list > li { display: flex; align-items: center; gap: .5rem; min-height: 3.25rem; padding: 0 .5rem 0 0; }
+ul.list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5rem; min-height: 3.25rem; padding: 0 .5rem 0 0; }
 ul.list > li + li { border-top: 1px solid var(--line); }
 .item {
   flex: 1;
@@ -138,6 +138,14 @@ ul.list > li + li { border-top: 1px solid var(--line); }
   font-weight: 700;
   text-decoration: none;
 }
+.offer {
+  flex-basis: 100%;
+  margin-top: -.125rem;
+  padding: 0 .5rem .625rem 3.125rem;
+  font-size: .9375rem;
+  text-decoration: none;
+}
+.offer small { display: block; color: var(--quiet); overflow-wrap: anywhere; }
 .offers:hover { background: var(--ground); }
 details { margin-top: 1.5rem; }
 summary { cursor: pointer; color: var(--quiet); padding: .5rem 0; }

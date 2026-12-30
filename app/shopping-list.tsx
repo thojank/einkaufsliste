@@ -1,12 +1,43 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import { Suspense, use, useEffect, useOptimistic, useState, useTransition } from "react";
 import type { Item } from "@/lib/items";
+import type { Offer } from "@/lib/offer-match";
 import { offerLink } from "@/lib/offers";
 import { topicOrder } from "@/lib/topics";
 import { type FormState, setDone, setTopic } from "./actions";
 
-export function ShoppingList({ open, done, topics }: { open: Item[]; done: Item[]; topics: string[] }) {
+type Offers = Promise<Record<string, Offer[]>>;
+
+const euro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
+const day = new Intl.DateTimeFormat("de-DE", {
+  weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC",
+});
+
+function ItemOffers({ id, offers }: { id: string; offers: Offers }) {
+  const found = use(offers)[id] ?? [];
+  return found.map((offer) => {
+    const price = offer.bundle
+      ? `${offer.bundle.quantity} für ${euro.format(offer.bundle.price)}`
+      : euro.format(offer.price);
+    const text = (
+      <>
+        <strong>{offer.chain} {price}</strong>
+        {offer.until && ` bis ${day.format(new Date(offer.until))}`}
+        <small>{offer.brand && !offer.name.toLowerCase().includes(offer.brand.toLowerCase()) && `${offer.brand} `}{offer.name}</small>
+      </>
+    );
+    return offer.url ? (
+      <a key={offer.chain} className="offer" href={offer.url} target="_blank" rel="noreferrer">{text}</a>
+    ) : (
+      <span key={offer.chain} className="offer">{text}</span>
+    );
+  });
+}
+
+type Props = { open: Item[]; done: Item[]; topics: string[]; offers: Offers };
+
+export function ShoppingList({ open, done, topics, offers }: Props) {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [, startTransition] = useTransition();
@@ -43,7 +74,6 @@ export function ShoppingList({ open, done, topics }: { open: Item[]; done: Item[
 
   const row = (item: Item) => {
     const isDone = (item.done_at !== null) !== toggled.includes(item.id);
-    const offers = item.done_at ? undefined : offerLink(item.name);
     return (
       <li key={item.id} className={isDone ? "done" : undefined}>
         <button
@@ -60,10 +90,10 @@ export function ShoppingList({ open, done, topics }: { open: Item[]; done: Item[
           </span>
         </button>
         {item.link && <a href={item.link} target="_blank" rel="noreferrer">Link</a>}
-        {offers && (
+        {!item.done_at && (
           <a
             className="offers"
-            href={offers}
+            href={offerLink(item.name)}
             target="_blank"
             rel="noreferrer"
             aria-label={`Angebote für ${item.name} bei MeinProspekt`}
@@ -81,6 +111,11 @@ export function ShoppingList({ open, done, topics }: { open: Item[]; done: Item[
             {choices.map((topic) => <option key={topic}>{topic}</option>)}
           </select>
         )}
+        {!item.done_at && (
+          <Suspense>
+            <ItemOffers id={item.id} offers={offers} />
+          </Suspense>
+        )}
       </li>
     );
   };
@@ -97,7 +132,11 @@ export function ShoppingList({ open, done, topics }: { open: Item[]; done: Item[
       ))}
 
       {open.length > 0 && (
-        <p className="quiet">% öffnet aktuelle Angebote bei MeinProspekt.</p>
+        <p className="quiet">
+          Preise von Aldi, Denns, Penny und Netto: Angebote über{" "}
+          <a href="https://www.prijsprofeet.de" target="_blank" rel="noreferrer">PrijsProfeet</a>.
+          {" "}% sucht bei MeinProspekt, auch bei Lidl, Rewe und anderen.
+        </p>
       )}
 
       {done.length > 0 && (

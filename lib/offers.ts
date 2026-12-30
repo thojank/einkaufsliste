@@ -17,8 +17,8 @@ const UNITS =
 const AMOUNT_BEFORE = new RegExp(`^\\d+(?:[.,]\\d+)?\\s*(?:(?:${UNITS})\\s+|\\s)`, "iu");
 const AMOUNT_AFTER = /\s(?:\d+\s*x?|x\s*\d+)$/iu;
 
-/** Suche nach dem Artikel bei MeinProspekt, ohne Menge und Zusätze in Klammern. */
-export function offerLink(name: string): string {
+/** So wird der Artikel in Prospekten gesucht: ohne Menge und Zusätze in Klammern. */
+export function prospectTerm(name: string): string {
   const query = name
     .replace(/\([^)]*\)/g, " ")
     .trim()
@@ -27,5 +27,9 @@ export function offerLink(name: string): string {
     .split(/\s+/)
     .map((word) => PROSPECT_WORDS[fold(word)] ?? word)
     .join(" ");
-  return `https://www.meinprospekt.de/search?query=${encodeURIComponent(query || name)}`;
+  return query || name;
+}
+
+export function offerLink(name: string): string {
+  return `https://www.meinprospekt.de/search?query=${encodeURIComponent(prospectTerm(name))}`;
 }

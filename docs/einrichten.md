@@ -21,7 +21,7 @@
 ## 2. App bei Vercel
 
 1. Dieses Repo in Vercel importieren.
-2. Die drei Werte aus `.env.example` als Umgebungsvariablen setzen. `NEXT_PUBLIC_APP_URL` ist die feste Adresse der App. Nach jeder Änderung neu bereitstellen.
+2. Die Werte aus `.env.example` als Umgebungsvariablen setzen. `NEXT_PUBLIC_APP_URL` ist die feste Adresse der App. Nach jeder Änderung neu bereitstellen.
 3. In Supabase unter Authentication, URL Configuration dieselbe Adresse als Site URL eintragen.
 4. Adresse auf dem iPhone in Safari öffnen, anmelden, Teilen, „Zum Home-Bildschirm“.
 

@@ -20,5 +20,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/login", "/einstellungen", "/oauth/consent"],
+  matcher: ["/", "/artikel", "/login", "/einstellungen", "/oauth/consent"],
 };

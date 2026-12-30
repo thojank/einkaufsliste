@@ -10,7 +10,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run test/unit",
     "test:integration": "node --env-file=.env.local node_modules/vitest/vitest.mjs run test/integration",
     "db:key": "supabase gen signing-key --algorithm ES256 --yes",

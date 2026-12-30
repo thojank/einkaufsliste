@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { deviceRequestSchema, splitSpokenText } from "@/lib/items";
 import { safeReturnTo } from "@/lib/return-to";
-import { compareTopics, guessTopic } from "@/lib/topics";
+import { type Product, suggest } from "@/lib/suggest";
+import { guessTopic, topicOrder } from "@/lib/topics";
 
 describe("gesprochenen Text zerlegen", () => {
   it.each([
@@ -16,17 +17,43 @@ describe("Thema raten", () => {
   it.each([
     ["Fertigspachtel", "Baumarkt"],
     ["2 Liter Milch", "Supermarkt"],
-    ["Blumenerde", "Garten"],
-    ["Klopapier", "Drogerie"],
-    ["Geschenkband", "Sonstiges"],
-    // „tee“ steckt in Steckdose nicht, „reis“ aber in Preisschild: kurze Wörter nur ganz.
-    ["Preisschilder", "Sonstiges"],
+    ["Bio-Gurke", "Supermarkt"],
+    ["Blumenerde", "Baumarkt"],
+    ["Tomatenpflanze", "Baumarkt"],
+    ["klopapier", "Drogerien"],
+    ["creme fraiche", "Supermarkt"],
+    ["Geschenkband", "Andere"],
+    ["Preisschilder", "Andere"],
+    ["Eisenwaren", "Andere"],
   ])("%s -> %s", (name, topic) => expect(guessTopic(name)).toBe(topic));
 
-  it("sortiert eigene Themen hinter die festen", () => {
-    expect(["Zoo", "Baumarkt", "Apotheke", "Supermarkt"].sort(compareTopics)).toEqual([
-      "Supermarkt", "Baumarkt", "Apotheke", "Zoo",
+  it("hält die Reihenfolge des Haushalts ein, Unbekanntes dahinter", () => {
+    expect(["Zoo", "Baumarkt", "Aal", "Markt"].sort(topicOrder(["Markt", "Baumarkt"]))).toEqual([
+      "Markt", "Baumarkt", "Aal", "Zoo",
     ]);
+  });
+});
+
+describe("Vorschläge beim Tippen", () => {
+  const own: Product[] = [
+    { name: "Milch", topic: "Denns", aliases: ["leche"], uses: 15 },
+    { name: "Milchreis", topic: "Supermarkt", aliases: [], uses: 1 },
+  ];
+  const names = (input: string) => suggest(input, own).map((s) => s.name);
+
+  it("zeigt bei „See“ Fisch aus dem Katalog", () =>
+    expect(names("See")).toEqual(["Seebarsch", "Seehecht", "Seelachs", "Seeteufel", "Seezunge"]));
+  it("stellt eigene Artikel nach Häufigkeit voran, ohne Doppelte", () => {
+    expect(names("mil").slice(0, 2)).toEqual(["Milch", "Milchreis"]);
+    expect(suggest("mil", own)[0]!.topic).toBe("Denns");
+    expect(names("mil").filter((n) => n === "Milch")).toHaveLength(1);
+  });
+  it("findet andere Schreibweisen", () => expect(names("lec")[0]).toBe("Milch"));
+  it("ergänzt nur den letzten Teil", () => expect(names("Brot und seel")).toEqual(["Seelachs"]));
+  it("schlägt nichts vor, wenn nichts oder alles getippt ist", () => {
+    expect(names("")).toEqual([]);
+    expect(names("Milch, ")).toEqual([]);
+    expect(names("Seelachs")).toEqual([]);
   });
 });
 

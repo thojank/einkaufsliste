@@ -18,7 +18,10 @@ Einrichten: [docs/einrichten.md](docs/einrichten.md)
 - `app/api/mcp/route.ts`: Werkzeuge für Assistenten (zeigen, eintragen, abhaken)
 - `app/api/items/route.ts`: Eingang für Geräte mit eigenem Schlüssel
 - `app/oauth/consent/`: Zustimmung, wenn ein Assistent verbunden wird
-- `lib/topics.ts`: Themen und Stichwörter. Einmal umsortierte Artikel merkt sich die Datenbank.
+- `lib/catalog.ts`: allgemeiner Artikelkatalog für Vorschläge beim Tippen und für das Thema neuer Artikel.
+- `lib/suggest.ts`: Vorschläge, eigene Artikel zuerst, die häufigsten oben.
+- Tabelle `topics`: eigene Themen und ihre Reihenfolge. Ohne Einträge gelten die Themen des Katalogs.
+- Tabelle `products`: alles, was schon einmal auf der Liste stand, mit Thema, Häufigkeit und anderen Schreibweisen. Umsortieren merkt sie sich.
 - `homeassistant/einkaufsliste.yaml`: Brücke für Google Home
 
 ## Regeln

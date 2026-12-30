@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
 import { ITEM_COLUMNS, type Item, MAX_ITEMS, newItemSchema, toDatabaseItems } from "@/lib/items";
 import { verifyToken } from "@/lib/mcp-auth";
 import { tokenClient } from "@/lib/supabase";
-import { compareTopics, TOPICS } from "@/lib/topics";
+import { DEFAULT_TOPICS, topicOrder } from "@/lib/topics";
 
 type ToolContext = { http?: { authInfo?: { token: string } } };
 
@@ -35,22 +35,30 @@ const handler = createMcpHandler(
         description:
           "Zeigt alle offenen Artikel der gemeinsamen Einkaufsliste, nach Themen gruppiert. Nutzen bei: Was steht auf der Einkaufsliste? Was brauche ich aus dem Baumarkt?",
         inputSchema: z.object({
-          topic: z.string().optional().describe(`Nur dieses Thema, zum Beispiel ${TOPICS.join(", ")}`),
+          topic: z.string().optional().describe("Nur dieses Thema, zum Beispiel Baumarkt"),
         }),
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       async ({ topic }, context) => {
         let query = database(context).from("items").select(ITEM_COLUMNS).is("done_at", null);
         if (topic) query = query.eq("topic", topic);
-        const { data, error } = await query.order("created_at").returns<Item[]>();
-        if (error) return failure("Lesen", error);
-        if (data.length === 0) return reply("Es steht nichts auf der Liste.");
+        const [{ data, error }, own] = await Promise.all([
+          query.order("created_at").returns<Item[]>(),
+          database(context).from("topics").select("name").order("position"),
+        ]);
+        if (error ?? own.error) return failure("Lesen", (error ?? own.error)!);
+        const topics = own.data?.length ? own.data.map((t) => t.name as string) : DEFAULT_TOPICS;
+        const footer = `Vorhandene Themen: ${topics.join(", ")}`;
+        if (!data?.length) return reply(`Es steht nichts auf der Liste.\n\n${footer}`);
+        const byTopic = topicOrder(topics);
         const groups = Map.groupBy(data, (item) => item.topic);
         return reply(
-          [...groups]
-            .sort(([a], [b]) => compareTopics(a, b))
-            .map(([name, items]) => `${name}:\n${items.map(describe).join("\n")}`)
-            .join("\n\n"),
+          [
+            ...[...groups]
+              .sort(([a], [b]) => byTopic(a, b))
+              .map(([name, items]) => `${name}:\n${items.map(describe).join("\n")}`),
+            footer,
+          ].join("\n\n"),
         );
       },
     );
@@ -67,7 +75,7 @@ const handler = createMcpHandler(
               newItemSchema.extend({
                 name: newItemSchema.shape.name.describe("Artikel mit Menge, zum Beispiel: 2 Liter Milch"),
                 topic: newItemSchema.shape.topic.describe(
-                  `Thema, bevorzugt ${TOPICS.join(", ")}. Weglassen, wenn unklar.`,
+                  "Laden oder Thema, nur wenn ausdrücklich genannt. Sonst weglassen, die Liste ordnet selbst zu.",
                 ),
                 note: newItemSchema.shape.note.describe("Hinweis, zum Beispiel wofür"),
                 link: newItemSchema.shape.link.describe("Verweis, zum Beispiel auf eine Aufgabe"),

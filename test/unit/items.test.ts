@@ -102,7 +102,17 @@ describe("Angebote zu Artikeln", () => {
     ["Butter", "Butterkeks 200 g", null, false],
     ["Milch", "Frische H-Milch 1 l", null, true],
     ["Milch", "Milch-Schnitte 5er", null, false],
-    ["Tomate", "Tomaten 400 g, Stückig", "ORO DI PARMA", true],
+    ["Tomate", "Tomaten 400 g, Stückig", "ORO DI PARMA", false],
+    ["Tomate", "Rispentomaten 500 g", null, false],
+    ["Tomate", "Tomaten 500 g", null, true],
+    ["Brot", "Russisch Brot 125 g", "BISCOTTO", false],
+    ["Russisch Brot", "Russisch Brot 125 g", "BISCOTTO", true],
+    ["Brötchen", "Mini-Brötchen 250 g, Röstzwiebel", "LE GUSTO", false],
+    ["Kaffee", "Kaffee Sticks, 3 in 1 Milka", "JACOBS", false],
+    ["Kaffee", "Kaffee 500 g", "JACOBS", true],
+    ["Olivenöl", "Olivenöl Spray 200 ml", "BERTOLLI", false],
+    ["Olivenöl", "Originale Olivenöl Extra 0,75 l", "BERTOLLI", true],
+    ["Katzenfutter", "Katzennassfutter 3,4 kg", "SHEBA", true],
     ["Passierte Tomaten", "Tomaten 400 g, Passiert Natur", "ORO DI PARMA", true],
     ["Oatly", "Barista Edition 1 l", "Oatly", true],
     ["Haferdrink", "Bio Haferdrink 1 l", "Alnatura", true],
@@ -111,12 +121,22 @@ describe("Angebote zu Artikeln", () => {
 
   it("nimmt je Kette das günstigste, das heute gilt", () => {
     const offer = (chain: string, price: number, from = "2026-12-28", until = "2027-01-02"): Offer => ({
-      name: "Haferdrink 1 l", brand: null, price, bundle: null, chain, from, until, url: null,
+      name: "Haferdrink 1 l", brand: null, price, unitPrice: null, unit: null, bundle: null, chain, from, until, url: null,
     });
     const found = bestOffers("2 Hafermilch", [
       offer("Denns", 1.99), offer("Denns", 1.49), offer("Penny", 0.95),
       offer("Aldi Süd", 0.5, "2027-01-08", "2027-01-09"), offer("Aldi Nord", 0.4, "2026-12-20", "2026-12-26"),
     ], "2026-12-31");
     expect(found.map((o) => [o.chain, o.price])).toEqual([["Penny", 0.95], ["Denns", 1.49]]);
+  });
+
+  it("vergleicht nach Grundpreis und nimmt bei Gleichstand den schlichteren Namen", () => {
+    const offer = (name: string, price: number, unitPrice: number | null): Offer => ({
+      name, brand: null, price, unitPrice, unit: "kg", bundle: null, chain: "Penny", from: null, until: null, url: null,
+    });
+    const best = (...offers: Offer[]) => bestOffers("Mehl", offers, "2026-12-31")[0]!.name;
+    expect(best(offer("Mehl 100 g", 0.5, 5), offer("Mehl 1 kg", 1, 1))).toBe("Mehl 1 kg");
+    expect(best(offer("Mehl 100 g", 0.5, null), offer("Mehl 1 kg", 1, 1))).toBe("Mehl 100 g");
+    expect(best(offer("Mehl 1 kg, Dinkel", 1, 1), offer("Mehl 1 kg", 1, 1))).toBe("Mehl 1 kg");
   });
 });

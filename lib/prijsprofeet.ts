@@ -23,6 +23,8 @@ const pageSchema = z.object({
       name: z.string(),
       brand: z.string().nullish(),
       price: z.number(),
+      unit_price: z.number().nullish(),
+      unit: z.string().nullish(),
       multi_buy_quantity: z.number().nullish(),
       multi_buy_price: z.number().nullish(),
       valid_from: z.string().nullish(),
@@ -59,6 +61,8 @@ const loadChain = unstable_cache(
         name: p.name,
         brand: p.brand ?? null,
         price: p.price,
+        unitPrice: p.unit_price ?? null,
+        unit: p.unit ?? null,
         bundle:
           p.multi_buy_quantity && p.multi_buy_quantity > 1 && p.multi_buy_price
             ? { quantity: p.multi_buy_quantity, price: p.multi_buy_price }
@@ -71,7 +75,7 @@ const loadChain = unstable_cache(
     );
     return { fetchedAt: Date.now(), offers };
   },
-  ["prijsprofeet-v1"],
+  ["prijsprofeet-v2"],
   { revalidate: 6 * HOUR },
 );
 

@@ -3,7 +3,22 @@ import { fold } from "./topics";
 // Angebotsseiten bei meinprospekt.de, die es dort wirklich gibt. Für andere
 // Stichwörter antwortet die Seite mit einem Fehler, deshalb diese feste Liste.
 const KEYWORDS = new Set(
-  `butter kaese karotten passierte-tomaten saft`.split(/\s+/),
+  `aepfel broccoli toast ananas apfelsaft auberginen aufschnitt avocado backpapier baguette bananen
+    basmatireis batterien bier birnen blumenerde blumenkohl bohnen broetchen brot butter
+    champignons chips cola couscous creme-fraiche duschgel eier eis eisbergsalat erbsen
+    erdbeeren espresso essig farbe feta fisch fischstaebchen fladenbrot frischkaese garnelen
+    gnocchi gouda grillkohle gurken hackfleisch haehnchen haehnchenbrust haferflocken hafermilch
+    himbeeren hundefutter ingwer joghurt kaese kaffee kaffeekapseln karotten kartoffeln
+    katzenfutter katzenstreu kekse kerzen ketchup kirschen kiwi kloesse knaeckebrot knoblauch
+    knollensellerie kochschinken kohlrabi kuechenrolle kuerbis lachs lauch linsen mais
+    mandarinen margarine marmelade mayonnaise mehl melone milch mineralwasser mozzarella muesli
+    nudeln nutella olivenoel orangen paprika parmesan passierte-tomaten pesto pflaumen pizza
+    porree pudding putenbrust quark raclettekaese reis ricotta rinderfilet rotkohl rucola saft
+    sahne salami salat schinken schmand schokolade schrauben seelachs sekt senf shampoo silikon
+    skyr sojamilch spaghetti spargel speck spinat spuelmaschinentabs staudensellerie
+    taschentuecher tee thunfisch tiefkuehlpizza tofu toilettenpapier tomaten tomatenmark
+    waschmittel wasser wein weintrauben windeln wraps zahnpasta zitronen zucchini zucker
+    zwiebeln`.split(/\s+/),
 );
 
 // Hier gebräuchliche Namen, die dort anders heißen.
@@ -11,13 +26,18 @@ const SYNONYMS: Record<string, string> = {
   moehren: "karotten",
   mohrrueben: "karotten",
   klopapier: "toilettenpapier",
-  spueli: "spuelmittel",
   geschirrspueltabs: "spuelmaschinentabs",
-  porree: "lauch",
   haehnchenbrustfilet: "haehnchenbrust",
   trauben: "weintrauben",
-  gluehlampen: "gluehbirnen",
   rinderhack: "hackfleisch",
+  orangensaft: "saft",
+  emmentaler: "kaese",
+  camembert: "kaese",
+  toastbrot: "toast",
+  brokkoli: "broccoli",
+  vollkornbrot: "brot",
+  apfel: "aepfel",
+  ei: "eier",
 };
 
 function slug(text: string): string {

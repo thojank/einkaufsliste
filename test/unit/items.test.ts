@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deviceRequestSchema, splitSpokenText } from "@/lib/items";
 import { safeReturnTo } from "@/lib/return-to";
+import { offerLink } from "@/lib/offers";
 import { type Product, suggest } from "@/lib/suggest";
 import { guessTopic, topicOrder } from "@/lib/topics";
 
@@ -72,4 +73,19 @@ describe("Rücksprung nach der Anmeldung", () => {
     expect(safeReturnTo("/oauth/consent?authorization_id=1")).toBe("/oauth/consent?authorization_id=1"));
   it.each(["https://boese.example", "//boese.example", "/\\boese.example", "/\t/boese.example", undefined])(
     "verwirft %s", (value) => expect(safeReturnTo(value)).toBe("/"));
+});
+
+describe("Links zu Angeboten", () => {
+  it.each([
+    ["Butter 3x", "butter"],
+    ["2 Liter Milch", "milch"],
+    ["Möhren", "karotten"],
+    ["Klopapier", "toilettenpapier"],
+    ["Bio-Gurke", "gurken"],
+    ["Käse", "kaese"],
+    ["Passierte Tomaten", "passierte-tomaten"],
+  ])("%s -> %s", (name, word) =>
+    expect(offerLink(name)).toBe(`https://www.meinprospekt.de/angebote/${word}`));
+  it.each(["Butternusskürbis", "Auto waschen", "Marmor Reparatur"])("%s bleibt ohne Link", (name) =>
+    expect(offerLink(name)).toBeUndefined());
 });

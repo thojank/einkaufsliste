@@ -1,55 +1,47 @@
-// Reihenfolge = Reihenfolge auf der Seite. Neue Themen einfach ergänzen.
-export const TOPICS = ["Supermarkt", "Drogerie", "Baumarkt", "Garten", "Sonstiges"] as const;
-export const FALLBACK_TOPIC = "Sonstiges";
+import { CATALOG_ITEMS, CATALOG_TOPICS } from "./catalog";
 
-// Nur für Artikel, die noch nie auf der Liste standen. Danach merkt sich die
-// Datenbank das zuletzt gewählte Thema.
-const KEYWORDS: Record<string, string[]> = {
-  Drogerie: [
-    "zahnpasta", "zahnbürste", "shampoo", "duschgel", "seife", "deo", "creme", "windeln",
-    "klopapier", "toilettenpapier", "taschentücher", "küchenrolle", "waschmittel", "spülmittel",
-    "putzmittel", "müllbeutel", "rasier", "pflaster", "watte", "entkalker", "weichspüler",
-  ],
-  Baumarkt: [
-    "spachtel", "schraube", "dübel", "nägel", "bohrer", "silikon", "acryl", "farbe", "pinsel",
-    "farbrolle", "malerkrepp", "abdeckfolie", "schleifpapier", "gips", "mörtel", "zement",
-    "fliese", "fugen", "kleber", "holz", "leiste", "kabel", "steckdose", "glühbirne", "lampe",
-    "scharnier", "werkzeug", "batterie",
-  ],
-  Garten: [
-    "blumenerde", "dünger", "samen", "saatgut", "rasen", "rindenmulch", "blumentopf", "pflanze",
-    "gießkanne", "gartenschlauch", "hecke", "kompost",
-  ],
-  Supermarkt: [
-    "milch", "butter", "brot", "brötchen", "käse", "joghurt", "quark", "sahne", "eier", "mehl",
-    "zucker", "salz", "pfeffer", "nudeln", "reis", "kaffee", "tee", "wasser", "saft", "bier",
-    "wein", "wurst", "schinken", "fleisch", "hähnchen", "hack", "fisch", "obst", "gemüse",
-    "äpfel", "apfel", "banane", "tomate", "gurke", "kartoffel", "zwiebel", "knoblauch", "salat",
-    "paprika", "möhre", "zitrone", "öl", "essig", "senf", "ketchup", "marmelade", "honig",
-    "müsli", "haferflocken", "schokolade", "chips", "pizza", "nüsse", "backpulver", "hefe",
-  ],
-};
+/** Gilt, solange ein Haushalt keine eigenen Themen in der Tabelle topics hat. */
+export const FALLBACK_TOPIC = "Andere";
+export const DEFAULT_TOPICS: string[] = [...CATALOG_TOPICS, FALLBACK_TOPIC];
 
-/** Rät das Thema aus dem Namen. Kurze Stichwörter zählen nur als ganzes Wort. */
-export function guessTopic(name: string): string {
-  const text = name.toLocaleLowerCase("de");
-  const words = text.split(/[^\p{L}]+/u);
-  let best = { topic: FALLBACK_TOPIC, length: 0 };
-  for (const [topic, keywords] of Object.entries(KEYWORDS)) {
-    for (const keyword of keywords) {
-      const hit = keyword.length <= 4 ? words.includes(keyword) : text.includes(keyword);
-      // Das längste Stichwort gewinnt: „Blumenerde“ vor „Erde“, „Schokolade“ vor „Lade“.
-      if (hit && keyword.length > best.length) best = { topic, length: keyword.length };
-    }
-  }
-  return best.topic;
+/** Klein geschrieben, ohne Akzente, damit „creme fraiche“ auch „Crème fraîche“ findet. */
+export function fold(text: string): string {
+  return text
+    .toLocaleLowerCase("de")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/ß/g, "ss")
+    .trim();
 }
 
-/** Bekannte Themen in fester Reihenfolge, eigene alphabetisch dahinter. */
-export function compareTopics(a: string, b: string): number {
-  const rank = (topic: string) => {
-    const index = (TOPICS as readonly string[]).indexOf(topic);
-    return index === -1 ? TOPICS.length : index;
-  };
-  return rank(a) - rank(b) || a.localeCompare(b, "de");
+const CATALOG_WORDS = CATALOG_ITEMS.map(({ name, topic }) => {
+  const word = fold(name);
+  // Stamm ohne Mehrzahl, damit „Gurke“ und „Bio-Gurken“ passen.
+  return { topic, word, stem: word.length > 5 ? word.replace(/(en|er|n|e|s)$/, "") : word };
+}).sort((a, b) => b.word.length - a.word.length);
+
+/**
+ * Rät das Thema für Artikel, die der Haushalt noch nicht kennt. Bei
+ * zusammengesetzten Wörtern entscheidet der hintere Teil: Tomatenpflanze -> Garten.
+ */
+export function guessTopic(name: string): string {
+  const words = fold(name).split(/[^\p{L}]+/u).filter(Boolean);
+  const text = words.join(" ");
+  const exact = CATALOG_WORDS.find(({ word }) => word === text);
+  if (exact) return exact.topic;
+  for (const word of [...words].reverse()) {
+    const hit =
+      CATALOG_WORDS.find((entry) => entry.word === word) ??
+      CATALOG_WORDS.find(({ stem }) => stem.length >= 4 && word.startsWith(stem) && word.length <= stem.length + 2) ??
+      CATALOG_WORDS.find(({ word: w, stem }) => stem.length >= 4 && (word.endsWith(w) || word.endsWith(stem)));
+    if (hit) return hit.topic;
+  }
+  return FALLBACK_TOPIC;
+}
+
+/** Themen in der Reihenfolge des Haushalts, unbekannte alphabetisch dahinter. */
+export function topicOrder(topics: string[]) {
+  const rank = new Map(topics.map((topic, index) => [topic, index]));
+  return (a: string, b: string) =>
+    (rank.get(a) ?? topics.length) - (rank.get(b) ?? topics.length) || a.localeCompare(b, "de");
 }

@@ -69,6 +69,30 @@ describe("Geräte", () => {
     expect(again.items[0].topic).toBe("Tierladen");
   });
 
+  it("lernt Artikel ohne Menge und kennt andere Schreibweisen", async () => {
+    await device({ body: { items: ["Butter 3x"] } });
+    await ben.from("items").update({ topic: "Denns" }).eq("name", "Butter 3x");
+    sql(`update products set aliases = '{mantequilla}' where name = 'Butter' and household_id =
+      (select household_id from items where name = 'Butter 3x' order by created_at desc limit 1)`);
+    const again = await (await device({ body: { items: ["2 Stück Butter", "Mantequilla"] } })).json();
+    expect(again.items).toMatchObject([
+      { name: "2 Stück Butter", topic: "Denns" }, { name: "Butter", topic: "Denns" },
+    ]);
+    const { data } = await anna.from("products").select("name, uses").ilike("name", "%butter%");
+    expect(data).toEqual([{ name: "Butter", uses: 3 }]);
+    expect((await fremd.from("products").select("name")).data).toEqual([]);
+    expect((await anna.from("products").update({ uses: 9 }).eq("name", "Butter")).error?.code).toBe("42501");
+  });
+
+  it("nimmt bei eigenen Themen nur diese an", async () => {
+    sql(`insert into topics select household_id, 'Markt', 1 from household_members m
+      join auth.users u on u.id = m.user_id where u.email = 'fremd-${run}@example.org'`);
+    const own = (await fremd.rpc("add_items", {
+      p_items: [{ name: "Quitten", topic: "markt" }, { name: "Quark", topic: "Mond", guess: "Supermarkt" }],
+    })).data;
+    expect(own).toMatchObject([{ topic: "Markt" }, { topic: "Supermarkt" }]);
+  });
+
   it("weist falsche und gesperrte Schlüssel ab", async () => {
     expect((await device({ key: "quatsch", body: { text: "x" } })).status).toBe(401);
     expect((await device({ key: `ekl_${"0".repeat(64)}`, body: { text: "x" } })).status).toBe(401);

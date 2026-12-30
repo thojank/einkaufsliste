@@ -10,8 +10,10 @@ export type FormState = { error?: string; key?: string };
 const id = z.uuid();
 const topicName = z.string().trim().min(1).max(50);
 
-export async function addItems(_: FormState, form: FormData): Promise<FormState> {
-  const names = splitSpokenText(String(form.get("text") ?? ""));
+/** Trägt getippten Text ein. Mit whole bleibt „Salz und Pfeffer“ ein Artikel. */
+export async function addItems(text: string, whole = false): Promise<FormState> {
+  const typed = z.string().parse(text);
+  const names = whole ? [typed.trim()].filter(Boolean) : splitSpokenText(typed);
   if (names.length === 0) return { error: "Schreib erst einen Artikel." };
   if (names.length > MAX_ITEMS || names.some((name) => name.length > 200)) {
     return { error: "Das ist zu lang. Bitte in mehreren Schritten eintragen." };
@@ -25,7 +27,7 @@ export async function addItems(_: FormState, form: FormData): Promise<FormState>
     console.error("Eintragen", error.code, error.message);
     return { error: "Das Eintragen hat nicht geklappt. Bitte noch einmal versuchen." };
   }
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return {};
 }
 

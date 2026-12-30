@@ -1,13 +1,12 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import type { Item } from "@/lib/items";
-import { compareTopics, TOPICS } from "@/lib/topics";
-import { addItems, type FormState, setDone, setTopic } from "./actions";
+import { topicOrder } from "@/lib/topics";
+import { type FormState, setDone, setTopic } from "./actions";
 
-export function ShoppingList({ open, done }: { open: Item[]; done: Item[] }) {
+export function ShoppingList({ open, done, topics }: { open: Item[]; done: Item[]; topics: string[] }) {
   const router = useRouter();
-  const [addState, addAction, adding] = useActionState(addItems, {});
   const [error, setError] = useState<string>();
   const [, startTransition] = useTransition();
   // Zeigt das Umschalten sofort. Schlägt es fehl, springt der Eintrag zurück.
@@ -37,8 +36,9 @@ export function ShoppingList({ open, done }: { open: Item[]; done: Item[] }) {
     });
   }
 
-  const groups = [...Map.groupBy(open, (item) => item.topic)].sort(([a], [b]) => compareTopics(a, b));
-  const topics = [...new Set([...TOPICS, ...open.map((item) => item.topic)])].sort(compareTopics);
+  const byTopic = topicOrder(topics);
+  const groups = [...Map.groupBy(open, (item) => item.topic)].sort(([a], [b]) => byTopic(a, b));
+  const choices = [...new Set([...topics, ...open.map((item) => item.topic)])].sort(byTopic);
 
   const row = (item: Item) => {
     const isDone = (item.done_at !== null) !== toggled.includes(item.id);
@@ -65,7 +65,7 @@ export function ShoppingList({ open, done }: { open: Item[]; done: Item[] }) {
             value={item.topic}
             onChange={(event) => run(() => setTopic(item.id, event.target.value))}
           >
-            {topics.map((topic) => <option key={topic}>{topic}</option>)}
+            {choices.map((topic) => <option key={topic}>{topic}</option>)}
           </select>
         )}
       </li>
@@ -74,20 +74,7 @@ export function ShoppingList({ open, done }: { open: Item[]; done: Item[] }) {
 
   return (
     <>
-      <form action={addAction} className="add">
-        <input
-          name="text"
-          aria-label="Neue Artikel"
-          placeholder="Milch, Brot und Spachtel"
-          autoComplete="off"
-          enterKeyHint="done"
-          required
-          maxLength={1000}
-        />
-        <button disabled={adding}>Eintragen</button>
-      </form>
-      <p role="status" className="alert">{addState.error ?? error}</p>
-
+      <p role="status" className="alert">{error}</p>
       {groups.length === 0 && <p className="quiet">Nichts offen. Schreib oben, was Ihr braucht.</p>}
       {groups.map(([topic, items]) => (
         <section key={topic} aria-label={topic}>

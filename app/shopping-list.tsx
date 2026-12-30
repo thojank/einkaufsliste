@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import type { Item } from "@/lib/items";
+import { offerLink } from "@/lib/offers";
 import { topicOrder } from "@/lib/topics";
 import { type FormState, setDone, setTopic } from "./actions";
 
@@ -42,6 +43,7 @@ export function ShoppingList({ open, done, topics }: { open: Item[]; done: Item[
 
   const row = (item: Item) => {
     const isDone = (item.done_at !== null) !== toggled.includes(item.id);
+    const offers = item.done_at ? undefined : offerLink(item.name);
     return (
       <li key={item.id} className={isDone ? "done" : undefined}>
         <button
@@ -58,6 +60,17 @@ export function ShoppingList({ open, done, topics }: { open: Item[]; done: Item[
           </span>
         </button>
         {item.link && <a href={item.link} target="_blank" rel="noreferrer">Link</a>}
+        {offers && (
+          <a
+            className="offers"
+            href={offers}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Angebote für ${item.name} bei MeinProspekt`}
+          >
+            %
+          </a>
+        )}
         {!item.done_at && (
           <select
             className="topic"
@@ -82,6 +95,10 @@ export function ShoppingList({ open, done, topics }: { open: Item[]; done: Item[
           <ul className="list">{items.map(row)}</ul>
         </section>
       ))}
+
+      {open.some((item) => offerLink(item.name)) && (
+        <p className="quiet">% öffnet aktuelle Angebote bei MeinProspekt.</p>
+      )}
 
       {done.length > 0 && (
         <details>

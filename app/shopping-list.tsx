@@ -96,7 +96,7 @@ export function ShoppingList({ open, done, topics }: { open: Item[]; done: Item[
         </section>
       ))}
 
-      {open.some((item) => offerLink(item.name)) && (
+      {open.length > 0 && (
         <p className="quiet">% öffnet aktuelle Angebote bei MeinProspekt.</p>
       )}
 

@@ -77,20 +77,19 @@ describe("Rücksprung nach der Anmeldung", () => {
 });
 
 describe("Links zu Angeboten", () => {
+  const query = (name: string) => new URL(offerLink(name)).searchParams.get("query");
   it.each([
-    ["Butter 3x", "butter"],
-    ["2 Liter Milch", "milch"],
-    ["Möhren", "karotten"],
-    ["Klopapier", "toilettenpapier"],
-    ["Bio-Gurke", "gurken"],
-    ["Käse", "kaese"],
-    ["Hafermilch", "oatly"],
-    ["2 Haferdrinks", "oatly"],
-    ["Oatly Barista", "oatly"],
-    ["Alpro Mandel", "alpro"],
-    ["Passierte Tomaten", "passierte-tomaten"],
-  ])("%s -> %s", (name, word) =>
-    expect(offerLink(name)).toBe(`https://www.meinprospekt.de/angebote/${word}`));
-  it.each(["Butternusskürbis", "Auto waschen", "Marmor Reparatur"])("%s bleibt ohne Link", (name) =>
-    expect(offerLink(name)).toBeUndefined());
+    ["Butter 3x", "Butter"],
+    ["2 Liter Milch", "Milch"],
+    ["500g Mehl", "Mehl"],
+    ["Brot (das da)", "Brot"],
+    ["Hafermilch", "Haferdrink"],
+    ["2 Bio Hafermilch", "Bio Haferdrink"],
+    ["Oatly", "Oatly"],
+    ["Alpro", "Alpro"],
+    ["Möhren", "Karotten"],
+    ["Spüli", "Spülmittel"],
+    ["Coca-Cola & Fanta", "Coca-Cola & Fanta"],
+    ["7up", "7up"],
+  ])("%s -> %s", (name, expected) => expect(query(name)).toBe(expected));
 });

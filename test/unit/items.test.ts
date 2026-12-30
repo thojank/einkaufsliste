@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deviceRequestSchema, splitSpokenText } from "@/lib/items";
 import { safeReturnTo } from "@/lib/return-to";
+import { bestOffers, matches, type Offer } from "@/lib/offer-match";
 import { offerLink } from "@/lib/offers";
 import { type Product, suggest } from "@/lib/suggest";
 import { guessTopic, topicOrder } from "@/lib/topics";
@@ -92,4 +93,30 @@ describe("Links zu Angeboten", () => {
     ["Coca-Cola & Fanta", "Coca-Cola & Fanta"],
     ["7up", "7up"],
   ])("%s -> %s", (name, expected) => expect(query(name)).toBe(expected));
+});
+
+describe("Angebote zu Artikeln", () => {
+  it.each([
+    ["Butter", "Butter Genuss 250 g", null, true],
+    ["Butter", "Baguette 160 g, Kräuterbutter", null, false],
+    ["Butter", "Butterkeks 200 g", null, false],
+    ["Milch", "Frische H-Milch 1 l", null, true],
+    ["Milch", "Milch-Schnitte 5er", null, false],
+    ["Tomate", "Tomaten 400 g, Stückig", "ORO DI PARMA", true],
+    ["Passierte Tomaten", "Tomaten 400 g, Passiert Natur", "ORO DI PARMA", true],
+    ["Oatly", "Barista Edition 1 l", "Oatly", true],
+    ["Haferdrink", "Bio Haferdrink 1 l", "Alnatura", true],
+    ["Himbeeren", "High Protein Skyr 150 g, Himbeere", "EHRMANN", false],
+  ])("%s / %s", (term, name, brand, expected) => expect(matches(term, { name, brand })).toBe(expected));
+
+  it("nimmt je Kette das günstigste, das heute gilt", () => {
+    const offer = (chain: string, price: number, from = "2026-12-28", until = "2027-01-02"): Offer => ({
+      name: "Haferdrink 1 l", brand: null, price, bundle: null, chain, from, until, url: null,
+    });
+    const found = bestOffers("2 Hafermilch", [
+      offer("Denns", 1.99), offer("Denns", 1.49), offer("Penny", 0.95),
+      offer("Aldi Süd", 0.5, "2027-01-08", "2027-01-09"), offer("Aldi Nord", 0.4, "2026-12-20", "2026-12-26"),
+    ], "2026-12-31");
+    expect(found.map((o) => [o.chain, o.price])).toEqual([["Penny", 0.95], ["Denns", 1.49]]);
+  });
 });

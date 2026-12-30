@@ -1,0 +1,57 @@
+# Brücke: Google Home -> Google Notizen -> Home Assistant -> eigene App.
+# Als Datei in den Ordner packages/ legen, siehe docs/einrichten.md, Schritt 5.
+# Zwei Stellen anpassen: die Adresse der App und den Namen der Liste
+# (todo.google_keep_einkaufsliste, kommt dreimal vor).
+
+rest_command:
+  einkaufsliste_senden:
+    url: "https://DEINE-APP.vercel.app/api/items"
+    method: post
+    content_type: "application/json"
+    headers:
+      # In secrets.yaml:  einkaufsliste_schluessel: "Bearer ekl_..."
+      authorization: !secret einkaufsliste_schluessel
+    payload: "{{ {'items': artikel, 'source': 'google-home'} | to_json }}"
+    timeout: 20
+
+automation:
+  - id: einkaufsliste_an_app
+    alias: "Einkaufsliste an eigene App"
+    description: "Schickt offene Einträge an die App und hakt sie danach in Google Notizen ab."
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: todo.item_added
+        target:
+          entity_id: todo.google_keep_einkaufsliste
+      # Holt nach, was wegen einer Störung liegen geblieben ist.
+      - trigger: time_pattern
+        minutes: "/5"
+    actions:
+      - action: todo.get_items
+        target:
+          entity_id: todo.google_keep_einkaufsliste
+        data:
+          status: needs_action
+        response_variable: antwort
+      - variables:
+          offen: "{{ antwort['todo.google_keep_einkaufsliste']['items'][:50] }}"
+          artikel: "{{ offen | map(attribute='summary') | map('truncate', 190, true, '') | list }}"
+      - condition: template
+        value_template: "{{ offen | count > 0 }}"
+      - action: rest_command.einkaufsliste_senden
+        data:
+          artikel: "{{ artikel }}"
+        response_variable: ergebnis
+      # Erst abhaken, wenn die App den Empfang bestätigt hat.
+      - condition: template
+        value_template: "{{ ergebnis is defined and ergebnis.status == 200 }}"
+      - repeat:
+          for_each: "{{ offen | map(attribute='uid') | list }}"
+          sequence:
+            - action: todo.update_item
+              target:
+                entity_id: todo.google_keep_einkaufsliste
+              data:
+                item: "{{ repeat.item }}"
+                status: completed

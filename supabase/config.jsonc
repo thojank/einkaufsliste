@@ -1,0 +1,33 @@
+{
+  // Nur für die lokale Entwicklung. Für das gehostete Projekt siehe docs/einrichten.md.
+  "project_id": "einkaufsliste",
+  "api": { "enabled": true, "port": 54321, "schemas": ["public"], "max_rows": 1000 },
+  "db": {
+    "port": 54322,
+    "shadow_port": 54320,
+    "major_version": 17,
+    "seed": { "enabled": false }
+  },
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "storage": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://localhost:3000",
+    "jwt_expiry": 3600,
+    // Asymmetrischer Schlüssel, damit die App Tokens selbst prüfen kann.
+    // Erzeugen: npm run db:key
+    "signing_keys_path": "./signing_keys.json",
+    // Niemand kann sich selbst registrieren. Konten legt der Betreiber an.
+    "enable_signup": false,
+    "email": { "enabled": true, "enable_confirmations": false },
+    // Supabase übernimmt die Anmeldung für Claude, ChatGPT und Grok.
+    "oauth_server": {
+      "enabled": true,
+      "authorization_url_path": "/oauth/consent",
+      "allow_dynamic_registration": true
+    }
+  }
+}

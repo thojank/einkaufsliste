@@ -12,7 +12,7 @@ const CATALOG: Record<string, string> = {
     Erdnussbutter, Erdnüsse, Espresso, Essig, Essiggurken, Feigen, Feldsalat, Fenchel, Feta,
     Fischstäbchen, Fladenbrot, Fleischwurst, Forelle, Frischkäse, Frühlingszwiebeln, Garnelen,
     Gelatine, Gelierzucker, Gnocchi, Gorgonzola, Gouda, Granatapfel, Grapefruit, Grieß,
-    Grillkäse, Grünkohl, Gummibärchen, Gurken, Hackfleisch, Haferflocken, Hafermilch,
+    Grillkäse, Grünkohl, Gummibärchen, Gurken, Hackfleisch, Haferflocken, Alpro, Haferdrink, Hafermilch, Oatly,
     Hähnchenbrust, Hähnchenschenkel, Halloumi, Hefe, Heilbutt, Hering, Himbeeren, Honig, Hummus,
     Ingwer, Joghurt, Johannisbeeren, Kabeljau, Kaffee, Kakao, Kapern, Karotten, Kartoffeln,
     Käse, Kassler, Kefir, Kekse, Ketchup, Kichererbsen, Kidneybohnen, Kirschen, Kiwi,

@@ -1,11 +1,15 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { Suspense, use, useEffect, useOptimistic, useState, useTransition } from "react";
+import { Checkbox } from "@thojank/rausch-vianne-react";
 import type { Item } from "@/lib/items";
 import type { Offer } from "@/lib/offer-match";
 import { offerLink } from "@/lib/offers";
 import { topicOrder } from "@/lib/topics";
 import { type FormState, setDone, setTopic } from "./actions";
+import {
+  Accordion, Banner, Button, EmptyState, Icon, IconButton, List, Menu, MenuItem, MenuLabel, Section,
+} from "./vianne";
 
 type Offers = Promise<Record<string, Offer[]>>;
 
@@ -75,42 +79,48 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
   const row = (item: Item) => {
     const isDone = (item.done_at !== null) !== toggled.includes(item.id);
     return (
-      <li key={item.id} className={isDone ? "done" : undefined}>
-        <button
-          type="button"
-          className="item"
-          role="checkbox"
-          aria-checked={isDone}
-          onClick={() => run(() => setDone(item.id, item.done_at === null), item.id)}
+      <li key={item.id} className="item" data-done={isDone}>
+        <Checkbox
+          size="large"
+          checked={isDone}
+          onChange={() => run(() => setDone(item.id, item.done_at === null), item.id)}
         >
-          <span className="box" aria-hidden="true">{isDone && "✓"}</span>
-          <span>
-            <span className="name">{item.name}</span>
-            {item.note && <small>{item.note}</small>}
-          </span>
-        </button>
-        {item.link && <a href={item.link} target="_blank" rel="noreferrer">Link</a>}
-        {!item.done_at && (
-          <a
-            className="offers"
-            href={offerLink(item.name)}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={`Angebote für ${item.name} bei MeinProspekt`}
-          >
-            %
-          </a>
-        )}
-        {!item.done_at && (
-          <select
-            className="topic"
-            aria-label={`Thema für ${item.name}`}
-            value={item.topic}
-            onChange={(event) => run(() => setTopic(item.id, event.target.value))}
-          >
-            {choices.map((topic) => <option key={topic}>{topic}</option>)}
-          </select>
-        )}
+          <span className="item-name">{item.name}</span>
+          {item.note && <small>{item.note}</small>}
+        </Checkbox>
+        <span className="item-actions">
+          {item.link && <Button variant="link" size="small" href={item.link} target="_blank" rel="noreferrer">Link</Button>}
+          {!item.done_at && (
+            <>
+              <Button
+                variant="link"
+                href={offerLink(item.name)}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Angebote für ${item.name} bei MeinProspekt`}
+              >
+                %
+              </Button>
+              <Menu
+                align="end"
+                trigger={
+                  <IconButton aria-label={`Thema für ${item.name} ändern`}><Icon iconName="ellipsis-vertical" /></IconButton>
+                }
+              >
+                <MenuLabel>Thema</MenuLabel>
+                {choices.map((topic) => (
+                  <MenuItem
+                    key={topic}
+                    iconName={topic === item.topic ? "check" : undefined}
+                    onSelect={() => run(() => setTopic(item.id, topic))}
+                  >
+                    {topic}
+                  </MenuItem>
+                ))}
+              </Menu>
+            </>
+          )}
+        </span>
         {!item.done_at && (
           <Suspense>
             <ItemOffers id={item.id} offers={offers} />
@@ -122,17 +132,16 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
 
   return (
     <>
-      <p role="status" className="alert">{error}</p>
-      {groups.length === 0 && <p className="quiet">Nichts offen. Schreib oben, was Ihr braucht.</p>}
+      {error && <Banner kind="error" title={error} live />}
+      {groups.length === 0 && <EmptyState title="Nichts offen">Schreib oben, was Ihr braucht.</EmptyState>}
       {groups.map(([topic, items]) => (
-        <section key={topic} aria-label={topic}>
-          <h2>{topic}</h2>
-          <ul className="list">{items.map(row)}</ul>
-        </section>
+        <Section key={topic} title={topic}>
+          <div className="panel"><List aria-label={topic}>{items.map(row)}</List></div>
+        </Section>
       ))}
 
       {open.length > 0 && (
-        <p className="quiet">
+        <p className="help">
           Preise von Aldi, Denns, Penny und Netto: Angebote über{" "}
           <a href="https://www.prijsprofeet.de" target="_blank" rel="noreferrer">PrijsProfeet</a>.
           {" "}% sucht bei MeinProspekt, auch bei Lidl, Rewe und anderen.
@@ -140,10 +149,14 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
       )}
 
       {done.length > 0 && (
-        <details>
-          <summary>Zuletzt abgehakt</summary>
-          <ul className="list">{done.map(row)}</ul>
-        </details>
+        <Accordion
+          headingLevel={2}
+          items={[{
+            value: "done",
+            title: "Zuletzt abgehakt",
+            content: <List aria-label="Zuletzt abgehakt">{done.map(row)}</List>,
+          }]}
+        />
       )}
     </>
   );

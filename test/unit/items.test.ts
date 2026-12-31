@@ -33,6 +33,8 @@ describe("Thema raten", () => {
     ["Schweinefilet", "Supermarkt"],
     ["Taschenlampe", "Baumarkt"],
     ["Rote Weine", "Getränkemarkt"],
+    ["Zwiebelsuppe", "Supermarkt"],
+    ["Johannisbeergelee", "Supermarkt"],
     ["Geschenkband", "Andere"],
     ["Preisschilder", "Andere"],
     ["Eisenwaren", "Andere"],

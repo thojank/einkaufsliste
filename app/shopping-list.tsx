@@ -4,7 +4,10 @@ import {
   useDraggable, useDroppable, useSensor, useSensors,
 } from "@dnd-kit/core";
 import { useRouter } from "next/navigation";
-import { type ReactNode, type SyntheticEvent, Suspense, use, useEffect, useOptimistic, useState, useTransition } from "react";
+import {
+  type PointerEvent, type ReactNode, type SyntheticEvent,
+  Suspense, use, useEffect, useOptimistic, useRef, useState, useTransition,
+} from "react";
 import { Checkbox } from "@thojank/rausch-vianne-react";
 import type { Item } from "@/lib/items";
 import type { Offer } from "@/lib/offer-match";
@@ -55,25 +58,113 @@ function focusNext(box: HTMLInputElement) {
   setTimeout(() => document.activeElement === box && next?.focus(), LEAVE_MS);
 }
 
-/** Zeile zum Ziehen. Ohne Maus und Finger führt das Menü „Thema“ zum selben Ziel. */
-function Grab({ id, disabled, done, children }: { id: string; disabled: boolean; done: boolean; children: ReactNode }) {
+/** Das Loslassen nach Ziehen oder Wischen soll den Artikel nicht auch noch öffnen. */
+function swallowClicks() {
+  const swallow = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  window.addEventListener("click", swallow, true);
+  return () => void setTimeout(() => window.removeEventListener("click", swallow, true), 50);
+}
+
+/** Am linken Rand gehört das Wischen dem iPhone, es blättert dort zurück. */
+const EDGE = 24;
+/** Ab hier steht fest, ob gewischt oder gerollt wird. Mehr als die Toleranz beim Halten, sonst begänne beides. */
+const DECIDE = 10;
+
+type Swipe = { label: string; act: () => void };
+
+/** Wischen mit dem Finger ist nur eine Abkürzung. Kästchen und Menü führen zum selben Ziel. */
+function useSwipe(blocked: boolean, right?: Swipe, left?: Swipe) {
+  const start = useRef<{ x: number; y: number; release?: () => void }>(null);
+  const [offset, setOffset] = useState(0);
+  const [side, setSide] = useState<"right" | "left">();
+  const [armed, setArmed] = useState(false);
+
+  const measure = (event: PointerEvent, from: { x: number }) => {
+    const x = event.clientX - from.x;
+    const action = x > 0 ? right : left;
+    return { x, action, far: Boolean(action) && Math.abs(x) > event.currentTarget.clientWidth * 0.3 };
+  };
+
+  function finish(event?: PointerEvent) {
+    const from = start.current;
+    start.current = null;
+    if (!from?.release) return;
+    from.release();
+    setOffset(0);
+    // Die Fläche dahinter bleibt, bis die Zeile zurück ist.
+    setTimeout(() => !start.current?.release && setSide(undefined), 300);
+    if (!event) return;
+    const { action, far } = measure(event, from);
+    if (far) action?.act();
+  }
+
+  return {
+    offset, side, armed,
+    label: (side === "right" ? right : left)?.label,
+    handlers: {
+      onPointerDown(event: PointerEvent) {
+        const inside = event.currentTarget.contains(event.target as Element);
+        if (event.pointerType !== "touch" || !event.isPrimary || !inside || event.clientX < EDGE) return;
+        start.current = { x: event.clientX, y: event.clientY };
+      },
+      onPointerMove(event: PointerEvent) {
+        const from = start.current;
+        if (!from || !event.isPrimary) return;
+        if (blocked) return finish();
+        const { x, action, far } = measure(event, from);
+        if (!from.release) {
+          const y = event.clientY - from.y;
+          if (Math.hypot(x, y) < DECIDE) return;
+          if (Math.abs(x) <= Math.abs(y) || !action) return void (start.current = null);
+          from.release = swallowClicks();
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }
+        setSide(x > 0 ? "right" : "left");
+        setOffset(action ? x : 0);
+        setArmed(far);
+      },
+      onPointerUp: (event: PointerEvent) => finish(event),
+      onPointerCancel: () => finish(),
+    },
+  };
+}
+
+/** Zeile zum Ziehen und Wischen. Ohne Maus und Finger führt das Menü „Thema“ zum selben Ziel. */
+function Grab({ id, disabled, done, right, left, children }: {
+  id: string; disabled: boolean; done: boolean; right?: Swipe; left?: Swipe; children: ReactNode;
+}) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id, disabled });
+  const swipe = useSwipe(isDragging, right, left);
   // Links und das Menü behalten ihr eigenes Verhalten. Das offene Menü liegt nur für React in der Zeile, nicht im Dokument.
   const start = (name: "onMouseDown" | "onTouchStart") => (event: SyntheticEvent) => {
     const target = event.target as Element;
     if (event.currentTarget.contains(target) && !target.closest("a, .item-actions")) listeners?.[name]?.(event);
   };
   return (
-    <div
-      ref={setNodeRef}
-      className="item"
-      data-done={done}
-      data-grab={!disabled}
-      data-dragging={isDragging}
-      onMouseDown={start("onMouseDown")}
-      onTouchStart={start("onTouchStart")}
-    >
-      {children}
+    <div className="swipe" data-side={swipe.side}>
+      {swipe.side && (
+        <div className="behind" data-armed={swipe.armed} aria-hidden="true">
+          <Icon iconName={swipe.side === "right" ? "check" : "folder-input"} />
+          {swipe.armed ? <strong>{swipe.label}</strong> : swipe.label}
+        </div>
+      )}
+      <div
+        ref={setNodeRef}
+        className="item"
+        data-done={done}
+        data-grab={!disabled}
+        data-dragging={isDragging}
+        data-swiping={swipe.offset !== 0}
+        style={swipe.offset ? { transform: `translateX(${swipe.offset}px)` } : undefined}
+        onMouseDown={start("onMouseDown")}
+        onTouchStart={start("onTouchStart")}
+        {...swipe.handlers}
+      >
+        {children}
+      </div>
     </div>
   );
 }
@@ -146,6 +237,7 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
   const moved = new Map(changes.flatMap((c) => (c.topic ? [[c.id, c.topic] as const] : [])));
 
   const [detailed, setDetailed] = useState<string>();
+  const [menu, setMenu] = useState<string>();
   const [dragged, setDragged] = useState<string>();
   const [target, setTarget] = useState<string>();
   const [dropped, setDropped] = useState(false);
@@ -155,16 +247,7 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
     // Erst nach kurzem Halten, sonst ließe sich die Liste nicht mehr rollen.
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
   );
-  // Das Loslassen soll den Artikel nicht auch noch öffnen.
-  useEffect(() => {
-    if (!dragged) return;
-    const swallow = (event: Event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    window.addEventListener("click", swallow, true);
-    return () => void setTimeout(() => window.removeEventListener("click", swallow, true), 50);
-  }, [dragged]);
+  useEffect(() => (dragged ? swallowClicks() : undefined), [dragged]);
 
   // Nur was später dazukommt, klappt auf, nicht die ganze Liste beim Öffnen.
   const [known] = useState(() => new Set([...open, ...done].map((item) => item.id)));
@@ -196,6 +279,8 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
   }
 
   function move(item: Item, topic: string) {
+    // Die Zeile entsteht im neuen Thema neu, deshalb schließt sich das Menü nicht von allein.
+    setMenu(undefined);
     if (topic !== item.topic) run(() => setTopic(item.id, topic), { id: item.id, topic });
   }
 
@@ -217,6 +302,7 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
 
   const row = (item: Row) => {
     const isDone = (item.done_at !== null) !== toggled.includes(item.id);
+    const toggle = () => run(() => setDone(item.id, item.done_at === null), { id: item.id });
     return (
       <li
         key={item.id}
@@ -230,6 +316,8 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
           id={item.gone ? `${item.id}:alt` : item.id}
           disabled={isDone || isLeaving(item) || item.done_at !== null}
           done={isDone}
+          right={isLeaving(item) ? undefined : { label: item.done_at ? "Wieder auf die Liste" : "Erledigt", act: toggle }}
+          left={isLeaving(item) || item.done_at ? undefined : { label: "Thema", act: () => setMenu(item.id) }}
         >
           <Checkbox
             size="large"
@@ -237,7 +325,7 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
             checked={isDone}
             onChange={(event) => {
               if (event.target.matches(":focus-visible")) focusNext(event.target);
-              run(() => setDone(item.id, item.done_at === null), { id: item.id });
+              toggle();
             }}
           >
             {null}
@@ -260,6 +348,8 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
                 </Button>
                 <Menu
                   align="end"
+                  open={menu === item.id && !item.gone}
+                  onOpenChange={(open) => setMenu(open ? item.id : undefined)}
                   trigger={
                     <IconButton aria-label={`Mehr zu ${item.name}`}><Icon iconName="ellipsis-vertical" /></IconButton>
                   }
@@ -357,6 +447,7 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
       {open.length > 0 && (
         <p className="help">
           Antippen öffnet Details und Fotos, das Kästchen hakt ab.{" "}
+          <span className="touch-only">Nach rechts wischen hakt auch ab, nach links wählst Du das Thema. </span>
           Zum Verschieben einen Artikel gedrückt halten und in ein anderes Thema ziehen.{" "}
           Preise von Aldi Nord, Denns und Penny: Angebote über{" "}
           <a href="https://www.prijsprofeet.de" target="_blank" rel="noreferrer">PrijsProfeet</a>.

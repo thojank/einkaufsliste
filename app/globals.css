@@ -19,7 +19,7 @@ p { margin: 0; }
   border: var(--vianne-size-border-standard) solid var(--vianne-border-neutral-subtle);
   border-radius: var(--vianne-radius-medium);
 }
-.panel li:last-child > * { border-bottom: 0; }
+.panel li:last-child .item { border-bottom: 0; }
 
 /* Eingabe mit Vorschlägen, bleibt beim Rollen oben stehen. */
 .add {
@@ -95,10 +95,31 @@ p { margin: 0; }
 .item[data-done="true"] .item-name { text-decoration: line-through; color: var(--vianne-text-neutral-subtle); }
 .item-actions { display: flex; align-items: center; }
 .item-actions > a { justify-content: center; min-width: var(--vianne-size-control-touch-target); }
+/* Wischen: Senkrecht rollt der Browser, waagerecht folgt die Zeile dem Finger und gibt die Aktion dahinter frei. */
+.swipe { position: relative; }
+.swipe[data-side] { overflow: hidden; }
+.item { touch-action: pan-y pinch-zoom; transition: transform var(--vianne-motion-duration-base) var(--vianne-motion-easing-enter); }
+.swipe[data-side] .item { background: var(--vianne-surface-neutral-trace); }
+.item[data-swiping="true"] { transition: none; }
+.behind {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--vianne-space-2);
+  padding-inline: var(--vianne-space-4);
+  background: var(--vianne-selection-surface-neutral-subtle);
+}
+.swipe[data-side="left"] .behind { flex-direction: row-reverse; }
+.behind[data-armed="true"] {
+  background: var(--vianne-action-surface-brand);
+  color: var(--vianne-action-text-neutral-trace);
+}
+@media not (pointer: coarse) { .touch-only { display: none; } }
 /* Viele Themen: Das Menü rollt, statt oben aus dem Bild zu laufen. */
 .vianne-menu { max-height: var(--radix-dropdown-menu-content-available-height); overflow-y: auto; }
 /* Ziehen zwischen Themen. Langes Drücken soll keinen Text markieren. */
-.item[data-grab="true"] > :is(label, button) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.item[data-grab="true"] > :is(label, button) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .item[data-dragging="true"] { opacity: 0.4; }
 .dragged {
   width: fit-content;
@@ -207,6 +228,7 @@ a.offer strong {
 @keyframes unfold { from { grid-template-rows: 0fr; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .collapse { transition-property: opacity; }
+  .item { transition: none; }
   .collapse[data-leaving="true"] { grid-template-rows: 1fr; }
   .collapse[data-new="true"], .collapse[data-new="true"] > * { animation: none; }
 }

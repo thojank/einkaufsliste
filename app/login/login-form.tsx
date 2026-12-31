@@ -1,5 +1,6 @@
 "use client";
 import { useActionState } from "react";
+import { Banner, Button, Field, Input } from "../vianne";
 import { signIn } from "./actions";
 
 export function LoginForm({ returnTo }: { returnTo: string }) {
@@ -7,16 +8,12 @@ export function LoginForm({ returnTo }: { returnTo: string }) {
   return (
     <form action={action} className="stack">
       <input type="hidden" name="weiter" value={returnTo} />
-      <label>
-        E-Mail
-        <input name="email" type="email" autoComplete="username" required />
-      </label>
-      <label>
-        Passwort
-        <input name="password" type="password" autoComplete="current-password" required />
-      </label>
-      <p role="status" className="alert">{state.error}</p>
-      <button disabled={pending}>Anmelden</button>
+      <Field label="E-Mail"><Input name="email" type="email" autoComplete="username" required /></Field>
+      <Field label="Passwort">
+        <Input name="password" type="password" autoComplete="current-password" required />
+      </Field>
+      {state.error && <Banner kind="error" title={state.error} live />}
+      <Button type="submit" fullWidth disabled={pending}>Anmelden</Button>
     </form>
   );
 }

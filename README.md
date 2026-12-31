@@ -15,6 +15,7 @@ Einrichten: [docs/einrichten.md](docs/einrichten.md)
 
 - `supabase/migrations/`: Tabellen, Rechte und die Funktionen zum Eintragen. Die Datenbank entscheidet, wer was darf.
 - `app/page.tsx`, `app/shopping-list.tsx`: die Liste
+- `app/vianne.tsx`, `app/theme/`: Oberfläche aus dem Design System Vianne mit dem Theme `einkaufsapp-basic`. `app/globals.css` enthält nur, was dort fehlt.
 - `app/api/mcp/route.ts`: Werkzeuge für Assistenten (zeigen, eintragen, abhaken)
 - `app/api/items/route.ts`: Eingang für Geräte mit eigenem Schlüssel
 - `app/oauth/consent/`: Zustimmung, wenn ein Assistent verbunden wird

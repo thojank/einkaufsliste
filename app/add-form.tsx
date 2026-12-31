@@ -3,6 +3,7 @@ import { type FormEvent, type KeyboardEvent, useId, useMemo, useRef, useState, u
 import type { Suggestion } from "@/lib/catalog";
 import { currentPart, type Product, suggest } from "@/lib/suggest";
 import { addItems } from "./actions";
+import { Banner, Button, Field, Input } from "./vianne";
 
 export function AddForm({ products }: { products: Product[] }) {
   const listId = useId();
@@ -68,29 +69,32 @@ export function AddForm({ products }: { products: Product[] }) {
   return (
     <div className="add">
       <form
+        noValidate
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
           submit(text);
         }}
       >
-        <input
-          ref={input}
-          value={text}
-          onChange={(event) => change(event.target.value)}
-          onKeyDown={onKeyDown}
-          role="combobox"
-          aria-label="Neue Artikel"
-          aria-autocomplete="list"
-          aria-expanded={suggestions.length > 0}
-          aria-controls={listId}
-          aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-          placeholder="Milch, Brot und Spachtel"
-          autoComplete="off"
-          enterKeyHint="done"
-          maxLength={1000}
-        />
-        <button disabled={pending || !text.trim()}>Eintragen</button>
+        <Field label="Neue Artikel">
+          <Input
+            ref={input}
+            value={text}
+            onChange={(event) => change(event.target.value)}
+            onKeyDown={onKeyDown}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={suggestions.length > 0}
+            aria-controls={listId}
+            aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+            placeholder="Milch, Brot und Spachtel"
+            autoComplete="off"
+            enterKeyHint="done"
+            maxLength={1000}
+          />
+        </Field>
+        <Button type="submit" disabled={pending || !text.trim()}>Eintragen</Button>
       </form>
+      {/* Die Combobox von Vianne wählt nur aus. Hier zählt auch freier Text mit mehreren Artikeln. */}
       <ul id={listId} role="listbox" aria-label="Vorschläge" className="suggestions" hidden={suggestions.length === 0}>
         {suggestions.map((suggestion, index) => (
           <li
@@ -107,7 +111,7 @@ export function AddForm({ products }: { products: Product[] }) {
           </li>
         ))}
       </ul>
-      <p role="status" className="alert">{error}</p>
+      {error && <Banner kind="error" title={error} live />}
     </div>
   );
 }

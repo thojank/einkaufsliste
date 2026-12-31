@@ -1,7 +1,8 @@
-import Link from "next/link";
 import { env } from "@/lib/env";
 import { requireSession } from "@/lib/supabase";
 import { revokeDeviceKey, signOut } from "../actions";
+import { Shell } from "../shell";
+import { Button, CopyField, Field, List, ListItem, PageHeader, Section } from "../vianne";
 import { DeviceKeyForm } from "./device-key-form";
 
 type DeviceKey = { id: string; label: string; created_at: string; last_used_at: string | null };
@@ -20,49 +21,47 @@ export default async function Page() {
   if (error) throw new Error("Einstellungen nicht lesbar");
 
   return (
-    <>
-      <header>
-        <h1>Einstellungen</h1>
-        <Link href="/">Zur Liste</Link>
-      </header>
+    <Shell email={user.email ?? ""}>
+      <PageHeader title="Einstellungen" />
 
-      <h2>Claude, ChatGPT und Grok</h2>
-      <div className="card">
-        <p>Trag diese Adresse dort als eigenen Konnektor ein und stimme danach hier zu:</p>
-        <p><code>{env.appUrl}/api/mcp</code></p>
-      </div>
+      <Section title="Claude, ChatGPT und Grok">
+        <Field label="Adresse" help="Trag sie dort als eigenen Konnektor ein und stimme danach hier zu.">
+          <CopyField value={`${env.appUrl}/api/mcp`} />
+        </Field>
+      </Section>
 
-      <h2>Home Assistant und Siri</h2>
-      <div className="card stack">
-        <p>Jedes Gerät bekommt einen eigenen Schlüssel für <code>{env.appUrl}/api/items</code></p>
+      <Section title="Home Assistant und Siri">
+        <Field label="Adresse" help="Jedes Gerät bekommt dafür einen eigenen Schlüssel.">
+          <CopyField value={`${env.appUrl}/api/items`} />
+        </Field>
         <DeviceKeyForm />
-      </div>
-      {keys.length > 0 && (
-        <ul className="list" style={{ marginTop: ".75rem" }}>
-          {keys.map((key) => (
-            <li key={key.id}>
-              <span className="item">
-                <span>
-                  {key.label}
-                  <small>
-                    {key.last_used_at ? `Zuletzt benutzt am ${day(key.last_used_at)}` : "Noch nicht benutzt"}
-                  </small>
-                </span>
-              </span>
-              <form action={revokeDeviceKey}>
-                <input type="hidden" name="id" value={key.id} />
-                <button className="plain" aria-label={`Schlüssel ${key.label} sperren`}>Sperren</button>
-              </form>
-            </li>
-          ))}
-        </ul>
-      )}
+        {keys.length > 0 && (
+          <div className="panel">
+            <List aria-label="Schlüssel">
+              {keys.map((key) => (
+                <ListItem
+                  key={key.id}
+                  title={key.label}
+                  subtitle={key.last_used_at ? `Zuletzt benutzt am ${day(key.last_used_at)}` : "Noch nicht benutzt"}
+                  end={
+                    <form action={revokeDeviceKey}>
+                      <input type="hidden" name="id" value={key.id} />
+                      <Button type="submit" variant="secondary" size="small" aria-label={`Schlüssel ${key.label} sperren`}>
+                        Sperren
+                      </Button>
+                    </form>
+                  }
+                />
+              ))}
+            </List>
+          </div>
+        )}
+      </Section>
 
-      <h2>Konto</h2>
-      <form action={signOut} className="card stack">
+      <Section title="Konto">
         <p>{user.email}</p>
-        <button className="plain">Abmelden</button>
-      </form>
-    </>
+        <form action={signOut}><Button type="submit" variant="secondary">Abmelden</Button></form>
+      </Section>
+    </Shell>
   );
 }

@@ -208,12 +208,56 @@ describe("Claude, ChatGPT und Grok", () => {
       protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" },
     });
     expect(start.result.serverInfo.name).toBe("einkaufsliste");
-    expect((await mcp("tools/list", {})).result.tools).toHaveLength(3);
+    expect((await mcp("tools/list", {})).result.tools).toHaveLength(4);
     expect(await call("add_to_shopping_list", { items: [{ name: "Kaffee" }] })).toContain("Kaffee (Supermarkt)");
     const list = await call("show_shopping_list", {});
     const id = /Kaffee.*\[id: ([^\]]+)\]/.exec(list)![1];
     expect(await call("check_off_shopping_items", { ids: [id] })).toBe("Abgehakt: Kaffee");
     expect(await names(ben)).not.toContain("Kaffee");
+  });
+
+  it("ergänzt Details und erinnert beim nächsten Mal daran", async () => {
+    const added = await call("add_to_shopping_list", { items: [{ name: "Marmelade" }, { name: "Honig" }] });
+    expect(added).toContain("Marmelade (Supermarkt), ohne Details [id");
+    const id = /Marmelade.*\[id: ([^\]]+)\]/.exec(added)![1];
+    expect(await call("update_shopping_item", { id, note: "Erdbeere, 2 Gläser" })).toContain("Marmelade (Erdbeere, 2 Gläser)");
+    expect(await call("update_shopping_item", { id, name: "honig" })).toContain("schon offen");
+    expect(await call("update_shopping_item", { id, topic: "Mond" })).toContain("gibt es nicht");
+    expect(await call("update_shopping_item", { id })).toContain("Es fehlt");
+    await call("check_off_shopping_items", { ids: [id] });
+    expect(await call("update_shopping_item", { id, note: "x" })).toContain("nicht offen");
+    expect(await call("add_to_shopping_list", { items: [{ name: "Marmelade" }] })).toContain("zuletzt: Erdbeere, 2 Gläser");
+  });
+
+  it("sieht Fotos, kann aber keine hochladen oder entfernen", async () => {
+    const item = (await anna.rpc("add_items", { p_items: [{ name: "Lampe" }] })).data[0];
+    const path = `${item.household_id}/${randomUUID()}.jpg`;
+    const image = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: "image/jpeg" });
+    const photos = (client: SupabaseClient) => client.storage.from("fotos");
+    expect((await photos(anna).upload(path, image)).error).toBeNull();
+    expect((await anna.rpc("add_item_photo", { p_item: item.id, p_path: path })).error).toBeNull();
+    expect((await ben.from("items").select("photos").eq("id", item.id).single()).data!.photos).toEqual([path]);
+    expect((await photos(ben).download(path)).error).toBeNull();
+
+    const nobody = createClient(SUPABASE, PUBLIC_KEY, options);
+    const assistant = createClient(SUPABASE, PUBLIC_KEY, {
+      ...options, global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    expect((await photos(assistant).download(path)).error).toBeNull();
+    for (const client of [fremd, nobody]) expect((await photos(client).download(path)).error).toBeTruthy();
+    for (const client of [fremd, nobody, assistant]) {
+      expect((await photos(client).upload(`${item.household_id}/${randomUUID()}.jpg`, image)).error).toBeTruthy();
+      expect((await client.rpc("add_item_photo", { p_item: item.id, p_path: path })).error).toBeTruthy();
+      await photos(client).remove([path]);
+    }
+    expect((await fremd.rpc("add_item_photo", { p_item: item.id, p_path: `${randomUUID()}/x.jpg` })).error).toBeTruthy();
+    expect((await photos(anna).download(path)).error).toBeNull();
+    expect((await photos(anna).upload(`${item.household_id}/x.html`, new Blob(["x"], { type: "text/html" }))).error).toBeTruthy();
+    expect(await call("show_shopping_list", {})).toMatch(/Lampe \[1 Foto in der App\]/);
+
+    expect((await anna.rpc("remove_item_photo", { p_item: item.id, p_path: path })).error).toBeNull();
+    expect((await photos(anna).remove([path])).error).toBeNull();
+    expect((await photos(anna).download(path)).error).toBeTruthy();
   });
 
   it("darf keine Geräteschlüssel sehen oder anlegen", async () => {

@@ -10,7 +10,7 @@
   },
   "realtime": { "enabled": false },
   "studio": { "enabled": false },
-  "storage": { "enabled": false },
+  "storage": { "enabled": true, "file_size_limit": "5MiB" },
   "edge_runtime": { "enabled": false },
   "analytics": { "enabled": false },
   "auth": {

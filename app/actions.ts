@@ -2,7 +2,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { MAX_ITEMS, splitSpokenText, toDatabaseItems } from "@/lib/items";
+import { MAX_ITEMS, MAX_NOTE, toDatabaseItems } from "@/lib/items";
+import { isPhotoPath, PHOTO_BUCKET, photoPath } from "@/lib/photos";
+import { splitSpokenText } from "@/lib/spoken";
 import { requireSession } from "@/lib/supabase";
 
 export type FormState = { error?: string; key?: string };
@@ -59,6 +61,62 @@ export async function setTopic(itemId: string, topic: string): Promise<FormState
     console.error("Thema ändern", error.code, error.message);
     return { error: "Das Thema ließ sich nicht ändern." };
   }
+  revalidatePath("/");
+  return {};
+}
+
+export async function setNote(itemId: string, note: string): Promise<FormState> {
+  const text = z.string().trim().max(MAX_NOTE).safeParse(note);
+  if (!text.success) return { error: `Höchstens ${MAX_NOTE} Zeichen.` };
+  const { supabase } = await requireSession();
+  const { error } = await supabase.from("items").update({ note: text.data || null }).eq("id", id.parse(itemId));
+  if (error) {
+    console.error("Details", error.code, error.message);
+    return { error: "Die Details ließen sich nicht speichern." };
+  }
+  revalidatePath("/");
+  return {};
+}
+
+export async function addPhoto(itemId: string, form: FormData): Promise<FormState> {
+  const failed = { error: "Das Foto ließ sich nicht speichern." };
+  const photo = form.get("photo");
+  if (!(photo instanceof File) || photo.size === 0) return failed;
+  const bytes = new Uint8Array(await photo.arrayBuffer());
+  // Jedes JPEG beginnt mit diesen drei Bytes.
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return failed;
+
+  const { supabase } = await requireSession();
+  const item = await supabase.from("items").select("household_id").eq("id", id.parse(itemId)).single();
+  if (item.error) return failed;
+  const path = photoPath(item.data.household_id as string);
+  const bucket = supabase.storage.from(PHOTO_BUCKET);
+  const upload = await bucket.upload(path, bytes, { contentType: "image/jpeg", cacheControl: "31536000" });
+  if (upload.error) {
+    console.error("Foto hochladen", upload.error.message);
+    return failed;
+  }
+  const { error } = await supabase.rpc("add_item_photo", { p_item: itemId, p_path: path });
+  if (error) {
+    console.error("Foto zuordnen", error.code, error.message);
+    await bucket.remove([path]);
+    return failed;
+  }
+  revalidatePath("/");
+  return {};
+}
+
+export async function removePhoto(itemId: string, path: string): Promise<FormState> {
+  if (!isPhotoPath(path)) return { error: "Das Foto gibt es nicht." };
+  const { supabase } = await requireSession();
+  const { error } = await supabase.rpc("remove_item_photo", { p_item: id.parse(itemId), p_path: path });
+  if (error) {
+    console.error("Foto entfernen", error.code, error.message);
+    return { error: "Das Foto ließ sich nicht entfernen." };
+  }
+  // Bleibt die Datei liegen, stört das niemanden: Am Artikel hängt sie nicht mehr.
+  const { error: leftover } = await supabase.storage.from(PHOTO_BUCKET).remove([path]);
+  if (leftover) console.error("Foto löschen", leftover.message);
   revalidatePath("/");
   return {};
 }

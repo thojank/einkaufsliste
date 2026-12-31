@@ -1,5 +1,8 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { deviceRequestSchema, splitSpokenText } from "@/lib/items";
+import { deviceRequestSchema } from "@/lib/items";
+import { isListIntro, splitSpokenText } from "@/lib/spoken";
 import { safeReturnTo } from "@/lib/return-to";
 import { bestOffers, matches, type Offer } from "@/lib/offer-match";
 import { offerLink } from "@/lib/offers";
@@ -12,7 +15,36 @@ describe("gesprochenen Text zerlegen", () => {
     ["milch, brot, und 2 gurken.", ["Milch", "Brot", "2 gurken"]],
     ["Hundefutter", ["Hundefutter"]],
     ["  , und ", []],
+    ["Wasser ist alle", ["Wasser"]],
+    ["das Wasser ist fast alle!", ["Wasser"]],
+    ["Milch und Butter sind alle", ["Milch", "Butter"]],
+    ["Wasser ist alle und Brot auch", ["Wasser", "Brot"]],
+    ["wir haben kein Wasser mehr", ["Wasser"]],
+    ["Wir haben kein Wasser und keine Milch mehr", ["Wasser", "Milch"]],
+    ["Der Kaffee geht langsam zu Ende", ["Kaffee"]],
+    ["Wir brauchen noch Salz und Mehl", ["Salz", "Mehl"]],
+    ["Setz Milch und Brot auf die Einkaufsliste", ["Milch", "Brot"]],
+    ["Pack Milch", ["Pack Milch"]],
+    ["Alles-Kleber", ["Alles-Kleber"]],
+    ["Alle", ["Alle"]],
+    ["1,5 l Milch, Eier", ["1,5 l Milch", "Eier"]],
+    ["mehrere sachen auf die liste:\nbananen\ntomaten\nSalz und Pfeffer", ["Bananen", "Tomaten", "Salz und Pfeffer"]],
+    ["Mehrere Sachen auf die Liste: Bananen, Honig und Milch", ["Bananen", "Honig", "Milch"]],
+    ["mehrere sachen auf die liste bananen tomaten marmelade", ["Bananen", "Tomaten", "Marmelade"]],
+    ["Auf die Liste: passierte Tomaten", ["Passierte Tomaten"]],
+    ["- Bananen\n- Eier\n3. Honig", ["Bananen", "Eier", "Honig"]],
+    ["mehrere sachen auf die liste:", []],
   ])("%s", (spoken, expected) => expect(splitSpokenText(spoken)).toEqual(expected));
+});
+
+describe("Einleitung ohne Artikel", () => {
+  it.each([
+    ["mehrere sachen auf die liste:", true],
+    ["Mehrere Sachen auf die Einkaufsliste", true],
+    ["Folgende Sachen:", true],
+    ["Milch auf die Liste", false],
+    ["", false],
+  ])("%s -> %s", (text, expected) => expect(isListIntro(text)).toBe(expected));
 });
 
 describe("Thema raten", () => {
@@ -157,4 +189,9 @@ describe("Angebote zu Artikeln", () => {
     expect(best(offer("Mehl 100 g", 0.5, null), offer("Mehl 1 kg", 1, 1))).toBe("Mehl 100 g");
     expect(best(offer("Mehl 1 kg, Dinkel", 1, 1), offer("Mehl 1 kg", 1, 1))).toBe("Mehl 1 kg");
   });
+});
+
+it("hat den aktuellen Skill im ZIP, sonst npm run skill ausführen", () => {
+  const packed = execFileSync("unzip", ["-p", "public/einkaufsliste-skill.zip", "einkaufsliste/SKILL.md"], { encoding: "utf8" });
+  expect(packed).toBe(readFileSync("skill/einkaufsliste/SKILL.md", "utf8"));
 });

@@ -9,8 +9,10 @@ import { Checkbox } from "@thojank/rausch-vianne-react";
 import type { Item } from "@/lib/items";
 import type { Offer } from "@/lib/offer-match";
 import { offerLink } from "@/lib/offers";
+import { photoUrl } from "@/lib/photos";
 import { topicOrder } from "@/lib/topics";
 import { type FormState, setDone, setTopic } from "./actions";
+import { ItemDetails } from "./item-details";
 import {
   Accordion, Banner, Button, EmptyState, Icon, IconButton, List, Menu, MenuItem, MenuLabel, Section,
 } from "./vianne";
@@ -142,6 +144,7 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
   const toggled = changes.filter((c) => !c.topic).map((c) => c.id);
   const moved = new Map(changes.flatMap((c) => (c.topic ? [[c.id, c.topic] as const] : [])));
 
+  const [detailed, setDetailed] = useState<string>();
   const [dragged, setDragged] = useState<string>();
   const [target, setTarget] = useState<string>();
   const [dropped, setDropped] = useState(false);
@@ -208,6 +211,7 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
   const groups = [...Map.groupBy(rows, (item) => item.topic)].sort(([a], [b]) => byTopic(a, b));
   const choices = [...new Set([...topics, ...open.map((item) => item.topic)])].sort(byTopic);
   const empty = choices.filter((topic) => !groups.some(([used]) => used === topic));
+  const detailedItem = [...open, ...done].find((item) => item.id === detailed);
   const draggedItem = open.find((item) => item.id === dragged);
 
   const row = (item: Row) => {
@@ -235,7 +239,6 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
             }}
           >
             <span className="item-name">{item.name}</span>
-            {item.note && <small>{item.note}</small>}
           </Checkbox>
           <span className="item-actions">
             {item.link && <Button variant="link" size="small" href={item.link} target="_blank" rel="noreferrer">Link</Button>}
@@ -253,9 +256,10 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
                 <Menu
                   align="end"
                   trigger={
-                    <IconButton aria-label={`Thema für ${item.name} ändern`}><Icon iconName="ellipsis-vertical" /></IconButton>
+                    <IconButton aria-label={`Mehr zu ${item.name}`}><Icon iconName="ellipsis-vertical" /></IconButton>
                   }
                 >
+                  <MenuItem iconName="pencil" onSelect={() => setDetailed(item.id)}>Details und Fotos</MenuItem>
                   <MenuLabel>Thema</MenuLabel>
                   {choices.map((topic) => (
                     <MenuItem
@@ -270,6 +274,18 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
               </>
             )}
           </span>
+          {(item.note || item.photos.length > 0) && (
+            <button type="button" className="extra" onClick={() => setDetailed(item.id)}>
+              {item.note && <span className="note">{item.note}</span>}
+              {item.photos.length > 0 && (
+                <span className="thumbs">
+                  {item.photos.map((path, index) => (
+                    <img key={path} src={photoUrl(path)} alt={`Foto ${index + 1} zu ${item.name}`} loading="lazy" draggable={false} />
+                  ))}
+                </span>
+              )}
+            </button>
+          )}
           {!item.done_at && (
             <Suspense>
               <ItemOffers id={item.id} offers={offers} />
@@ -354,6 +370,9 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
       )}
 
       {draggedItem && empty.length > 0 && <Tray topics={empty} />}
+      {detailedItem && (
+        <ItemDetails key={detailedItem.id} item={detailedItem} onClose={() => setDetailed(undefined)} />
+      )}
       <DragOverlay dropAnimation={dropped ? null : undefined}>
         {draggedItem && (
           <div className="dragged">

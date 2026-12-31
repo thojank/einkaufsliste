@@ -177,7 +177,7 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
 
       {open.length > 0 && (
         <p className="help">
-          Preise von Aldi, Denns, Penny und Netto: Angebote über{" "}
+          Preise von Aldi Nord, Denns, Penny und Netto: Angebote über{" "}
           <a href="https://www.prijsprofeet.de" target="_blank" rel="noreferrer">PrijsProfeet</a>.
           {" "}% sucht bei MeinProspekt, auch bei Lidl, Rewe und anderen.
         </p>

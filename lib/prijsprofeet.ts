@@ -4,7 +4,6 @@ import { z } from "zod";
 import { bestOffers, type Offer } from "./offer-match";
 
 const CHAINS = {
-  aldi_sued: "Aldi Süd",
   aldi_nord: "Aldi Nord",
   denns: "Denns",
   penny: "Penny",
@@ -97,12 +96,8 @@ async function chainOffers(chain: Chain): Promise<Offer[]> {
 
 /** Laufende Angebote je Eintrag. Ein Ausfall blendet nur die Angebote aus, nie die Liste. */
 export async function findOffers(items: { id: string; name: string }[]): Promise<Record<string, Offer[]>> {
-  if (items.length === 0) return {};
-  // Ohne Schlüssel antwortet nur Aldi Süd.
-  const chains = (Object.keys(CHAINS) as Chain[]).filter(
-    (chain) => chain === "aldi_sued" || process.env.PRIJSPROFEET_API_KEY,
-  );
-  const offers = (await Promise.all(chains.map(chainOffers))).flat();
+  if (items.length === 0 || !process.env.PRIJSPROFEET_API_KEY) return {};
+  const offers = (await Promise.all((Object.keys(CHAINS) as Chain[]).map(chainOffers))).flat();
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
   return Object.fromEntries(items.map(({ id, name }) => [id, bestOffers(name, offers, today)]));
 }

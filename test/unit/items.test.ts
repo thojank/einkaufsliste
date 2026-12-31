@@ -4,7 +4,7 @@ import { safeReturnTo } from "@/lib/return-to";
 import { bestOffers, matches, type Offer } from "@/lib/offer-match";
 import { offerLink } from "@/lib/offers";
 import { type Product, suggest } from "@/lib/suggest";
-import { guessTopic, topicOrder } from "@/lib/topics";
+import { guessTopic, namedTopic, topicOrder } from "@/lib/topics";
 
 describe("gesprochenen Text zerlegen", () => {
   it.each([
@@ -25,14 +25,30 @@ describe("Thema raten", () => {
     ["klopapier", "Drogerien"],
     ["creme fraiche", "Supermarkt"],
     ["Oatly Barista", "Supermarkt"],
+    ["WC-Reiniger", "Drogerien"],
+    ["WC Reiniger Zitrone", "Drogerien"],
+    ["Pfefferminztee", "Supermarkt"],
+    ["500 g Möhren", "Supermarkt"],
+    ["Rinderhack", "Supermarkt"],
+    ["Schweinefilet", "Supermarkt"],
+    ["Taschenlampe", "Baumarkt"],
+    ["Rote Weine", "Getränkemarkt"],
     ["Geschenkband", "Andere"],
     ["Preisschilder", "Andere"],
     ["Eisenwaren", "Andere"],
   ])("%s -> %s", (name, topic) => expect(guessTopic(name)).toBe(topic));
 
-  it("hält die Reihenfolge des Haushalts ein, Unbekanntes dahinter", () => {
-    expect(["Zoo", "Baumarkt", "Aal", "Markt"].sort(topicOrder(["Markt", "Baumarkt"]))).toEqual([
-      "Markt", "Baumarkt", "Aal", "Zoo",
+  it.each([
+    ["Regal von IKEA", "Ikea"],
+    ["Brot vom Lidl", "Aldi/Lidl"],
+    ["Kuchen von Oma", undefined],
+    ["Ikea-Regal", undefined],
+  ])("genannter Laden: %s -> %s", (name, topic) =>
+    expect(namedTopic(name, ["Markt", "Aldi/Lidl", "Ikea"])).toBe(topic));
+
+  it("stellt Andere nach oben, dann die Reihenfolge des Haushalts, Unbekanntes dahinter", () => {
+    expect(["Zoo", "Baumarkt", "Aal", "Andere", "Markt"].sort(topicOrder(["Markt", "Baumarkt", "Andere"]))).toEqual([
+      "Andere", "Markt", "Baumarkt", "Aal", "Zoo",
     ]);
   });
 });

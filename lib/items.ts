@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { guessTopic } from "./topics";
+import { guessTopic, namedTopic } from "./topics";
 
 export type Item = {
   id: string;
@@ -34,9 +34,16 @@ export function splitSpokenText(spoken: string): string[] {
     .map((part) => part.charAt(0).toLocaleUpperCase("de") + part.slice(1));
 }
 
-/** Form, die die Datenbankfunktion erwartet: das geratene Thema nur als Vorschlag. */
-export function toDatabaseItems(items: NewItem[]) {
-  return items.map((item) => ({ ...item, guess: guessTopic(item.name) }));
+/**
+ * Form, die die Datenbankfunktion erwartet. Ein genannter Laden gilt fest,
+ * das geratene Thema ist nur ein Vorschlag für unbekannte Artikel.
+ */
+export function toDatabaseItems(items: NewItem[], topics: string[] = []) {
+  return items.map((item) => ({
+    ...item,
+    topic: item.topic ?? namedTopic(item.name, topics),
+    guess: guessTopic(item.name),
+  }));
 }
 
 /** Was Home Assistant, Siri und andere Geräte schicken dürfen. */

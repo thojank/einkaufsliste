@@ -58,9 +58,10 @@ function focusNext(box: HTMLInputElement) {
 /** Zeile zum Ziehen. Ohne Maus und Finger führt das Menü „Thema“ zum selben Ziel. */
 function Grab({ id, disabled, done, children }: { id: string; disabled: boolean; done: boolean; children: ReactNode }) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id, disabled });
-  // Links und Knöpfe in der Zeile behalten ihr eigenes Verhalten.
+  // Links und das Menü behalten ihr eigenes Verhalten. Das offene Menü liegt nur für React in der Zeile, nicht im Dokument.
   const start = (name: "onMouseDown" | "onTouchStart") => (event: SyntheticEvent) => {
-    if (!(event.target as Element).closest("a, button")) listeners?.[name]?.(event);
+    const target = event.target as Element;
+    if (event.currentTarget.contains(target) && !target.closest("a, .item-actions")) listeners?.[name]?.(event);
   };
   return (
     <div
@@ -154,7 +155,7 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
     // Erst nach kurzem Halten, sonst ließe sich die Liste nicht mehr rollen.
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
   );
-  // Das Loslassen soll den Artikel nicht auch noch abhaken.
+  // Das Loslassen soll den Artikel nicht auch noch öffnen.
   useEffect(() => {
     if (!dragged) return;
     const swallow = (event: Event) => {
@@ -232,14 +233,18 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
         >
           <Checkbox
             size="large"
+            aria-label={item.name}
             checked={isDone}
             onChange={(event) => {
               if (event.target.matches(":focus-visible")) focusNext(event.target);
               run(() => setDone(item.id, item.done_at === null), { id: item.id });
             }}
           >
-            <span className="item-name">{item.name}</span>
+            {null}
           </Checkbox>
+          <button type="button" className="open" aria-haspopup="dialog" onClick={() => setDetailed(item.id)}>
+            <span className="item-name">{item.name}</span>
+          </button>
           <span className="item-actions">
             {item.link && <Button variant="link" size="small" href={item.link} target="_blank" rel="noreferrer">Link</Button>}
             {!item.done_at && (
@@ -351,6 +356,7 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
 
       {open.length > 0 && (
         <p className="help">
+          Antippen öffnet Details und Fotos, das Kästchen hakt ab.{" "}
           Zum Verschieben einen Artikel gedrückt halten und in ein anderes Thema ziehen.{" "}
           Preise von Aldi Nord, Denns und Penny: Angebote über{" "}
           <a href="https://www.prijsprofeet.de" target="_blank" rel="noreferrer">PrijsProfeet</a>.

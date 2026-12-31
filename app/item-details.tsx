@@ -15,6 +15,8 @@ export function ItemDetails({ item, onClose }: { item: Item; onClose: () => void
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(0);
   const [asked, setAsked] = useState<string>();
+  // Das Panel setzt den Fokus auf das erste Ziel. Am Handy soll dabei nicht gleich die Tastatur aufgehen.
+  const [touch] = useState(() => matchMedia("(pointer: coarse)").matches);
 
   async function attempt(action: () => Promise<FormState>) {
     let problem: string | undefined;
@@ -81,7 +83,7 @@ export function ItemDetails({ item, onClose }: { item: Item; onClose: () => void
       side="auto"
       footer={<Button onClick={close} disabled={saving || loading > 0}>{saving ? "Speichert …" : "Fertig"}</Button>}
     >
-      <div className="stack" onPaste={paste}>
+      <div className="stack details" role="group" aria-label="Details und Fotos" tabIndex={touch ? 0 : undefined} onPaste={paste}>
         {error && <Banner kind="error" title={error} live />}
         <Field label="Details" help="Zum Beispiel Sorte, Menge oder Marke.">
           <Textarea value={note} maxLength={MAX_NOTE} onChange={(event) => change(event.target.value)} />

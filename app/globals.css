@@ -18,7 +18,7 @@ p { margin: 0; }
   border: var(--vianne-size-border-standard) solid var(--vianne-border-neutral-subtle);
   border-radius: var(--vianne-radius-medium);
 }
-.panel li:last-child, .panel li:last-child > * { border-bottom: 0; }
+.panel li:last-child > * { border-bottom: 0; }
 
 /* Eingabe mit Vorschlägen, bleibt beim Rollen oben stehen. */
 .add {
@@ -89,3 +89,26 @@ a.offer strong {
 
 /* Vianne füllt Markenzeichen mit evenodd. Die Zeichen des Themes überlappen sich, das gäbe helle Kerben. */
 .vianne-header__brand path, .logo path { fill-rule: nonzero; }
+
+/* Zeilen klappen weich zu und auf. Die Pause davor zeigt den Haken. Dauer passend zu LEAVE_MS. */
+.collapse {
+  display: grid;
+  grid-template: 1fr / minmax(0, 1fr);
+  transition: grid-template-rows, opacity;
+  transition-duration: var(--vianne-motion-duration-slow);
+  transition-timing-function: var(--vianne-motion-easing-enter);
+}
+.collapse > * { min-height: 0; }
+/* Nur während der Bewegung beschneiden, sonst fehlt der Fokusrahmen. */
+.collapse[data-leaving="true"] > * { overflow: hidden; }
+.collapse[data-new="true"] > * { animation: clip var(--vianne-motion-duration-slow); }
+.collapse[data-leaving="true"] { grid-template-rows: 0fr; opacity: 0; pointer-events: none; transition-delay: 250ms; }
+.collapse[data-new="true"] { animation: unfold var(--vianne-motion-duration-slow) var(--vianne-motion-easing-enter); }
+.group { padding-bottom: var(--vianne-layout-region-gap); }
+@keyframes clip { from, to { overflow: hidden; } }
+@keyframes unfold { from { grid-template-rows: 0fr; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .collapse { transition-property: opacity; }
+  .collapse[data-leaving="true"] { grid-template-rows: 1fr; }
+  .collapse[data-new="true"], .collapse[data-new="true"] > * { animation: none; }
+}

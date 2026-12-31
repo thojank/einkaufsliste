@@ -6,6 +6,14 @@ import { verifyToken } from "@/lib/mcp-auth";
 import { tokenClient } from "@/lib/supabase";
 import { DEFAULT_TOPICS, topicOrder } from "@/lib/topics";
 
+// Gilt auch ohne den Skill, denn die meisten Assistenten lesen diese Hinweise mit.
+const INSTRUCTIONS = `Gemeinsame Einkaufsliste eines Haushalts. Antworte kurz, auf Deutsch und in Du-Form.
+- „Wasser ist alle“, „wir haben kein Brot mehr“ oder „Milch fehlt“ heißt: auf die Liste setzen.
+- Mehrere Artikel in einem Aufruf eintragen, jeden als eigenen Eintrag.
+- Erst eintragen, dann höchstens einmal gesammelt nachfragen, und nur wo Sorte oder Menge beim Einkauf wirklich zählt (Marmelade, Schokolade, Wasser). Bei Bananen oder Butter nicht fragen.
+- Steht bei einem Artikel „zuletzt: …“, genau das vorschlagen.
+- Antworten mit update_shopping_item als Details nachtragen. Kommt keine Antwort, bleibt alles, wie es ist.`;
+
 type ToolContext = { http?: { authInfo?: { token: string } } };
 
 function database(context: ToolContext) {
@@ -22,7 +30,13 @@ function failure(action: string, error: { code?: string; message: string }) {
 }
 
 const describe = (item: Item) =>
-  [`- ${item.name}`, item.note && `(${item.note})`, item.link, `[id: ${item.id}]`]
+  [
+    `- ${item.name}`,
+    item.note && `(${item.note})`,
+    item.link,
+    item.photos.length > 0 && `[${item.photos.length === 1 ? "1 Foto" : `${item.photos.length} Fotos`} in der App]`,
+    `[id: ${item.id}]`,
+  ]
     .filter(Boolean)
     .join(" ");
 
@@ -68,7 +82,7 @@ const handler = createMcpHandler(
       {
         title: "Auf die Einkaufsliste setzen",
         description:
-          "Setzt einen oder mehrere Artikel auf die gemeinsame Einkaufsliste. Nutzen bei: Setz Kaffee auf die Einkaufsliste. Pack Milch und Brot auf die Liste. Jeder Artikel ist ein eigener Eintrag. Steht er schon offen darauf, entsteht kein zweiter.",
+          "Setzt einen oder mehrere Artikel auf die gemeinsame Einkaufsliste. Nutzen bei: Setz Kaffee auf die Einkaufsliste. Wasser ist alle. Mehrere Sachen auf die Liste: Bananen, Milch, Honig. Jeder Artikel ist ein eigener Eintrag. Steht er schon offen darauf, entsteht kein zweiter.",
         inputSchema: z.object({
           items: z
             .array(
@@ -77,7 +91,7 @@ const handler = createMcpHandler(
                 topic: newItemSchema.shape.topic.describe(
                   "Laden oder Thema, nur wenn ausdrücklich genannt. Sonst weglassen, die Liste ordnet selbst zu.",
                 ),
-                note: newItemSchema.shape.note.describe("Hinweis, zum Beispiel wofür"),
+                note: newItemSchema.shape.note.describe("Details wie Sorte, Menge, Marke oder wofür"),
                 link: newItemSchema.shape.link.describe("Verweis, zum Beispiel auf eine Aufgabe"),
               }),
             )
@@ -92,14 +106,84 @@ const handler = createMcpHandler(
         },
       },
       async ({ items }, context) => {
-        const { data, error } = await database(context).rpc("add_items", {
+        const supabase = database(context);
+        const { data, error } = await supabase.rpc("add_items", {
           p_items: toDatabaseItems(items),
           p_source: "assistent",
         });
         if (error) return failure("Eintragen", error);
+        const added = data as Item[];
+
+        // Was beim letzten Kauf dabeistand, hilft beim Nachfragen: „Wieder Erdbeere?“
+        const open = added.filter((item) => !item.note).map((item) => item.name);
+        const { data: earlier } = open.length
+          ? await supabase
+              .from("items")
+              .select("name, note")
+              .in("name", open)
+              .not("done_at", "is", null)
+              .not("note", "is", null)
+              .order("created_at", { ascending: false })
+              .limit(200)
+          : { data: [] };
+        const last = new Map([...(earlier ?? [])].reverse().map((item) => [item.name as string, item.note as string]));
+
         return reply(
-          `Steht auf der Liste: ${(data as Item[]).map((i) => `${i.name} (${i.topic})`).join(", ")}`,
+          [
+            "Steht auf der Liste:",
+            ...added.map((item) => {
+              const details = item.note
+                ? `Details: ${item.note}`
+                : last.has(item.name) ? `ohne Details, zuletzt: ${last.get(item.name)}` : "ohne Details";
+              return `- ${item.name} (${item.topic}), ${details} [id: ${item.id}]`;
+            }),
+          ].join("\n"),
         );
+      },
+    );
+
+    server.registerTool(
+      "update_shopping_item",
+      {
+        title: "Artikel ergänzen oder ändern",
+        description:
+          "Ergänzt oder ändert einen offenen Artikel: Details wie Sorte, Menge oder Marke, Name oder Thema. Nutzen nach einer Rückfrage oder bei: Bei der Marmelade bitte Erdbeere. Nimm vom Wasser zwei Kisten. Die id kommt aus add_to_shopping_list oder show_shopping_list. Nur angeben, was sich ändert.",
+        inputSchema: z.object({
+          id: z.uuid(),
+          note: newItemSchema.shape.note.describe("Alle Details zusammen, ersetzt die bisherigen. Bisherige also mitgeben, wenn sie weiter gelten."),
+          name: newItemSchema.shape.name.optional().describe("Neuer Name, nur bei einem Tippfehler oder anderem Artikel"),
+          topic: newItemSchema.shape.topic.describe("Eines der vorhandenen Themen aus show_shopping_list"),
+        }),
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+      async ({ id, topic, ...changes }, context) => {
+        const supabase = database(context);
+        let known: string | undefined;
+        if (topic) {
+          const own = await supabase.from("topics").select("name");
+          if (own.error) return failure("Ändern", own.error);
+          const topics = own.data.length ? own.data.map((t) => t.name as string) : DEFAULT_TOPICS;
+          known = topics.find((name) => name.toLocaleLowerCase("de") === topic.toLocaleLowerCase("de"));
+          if (!known) return { ...reply(`Das Thema gibt es nicht. Vorhanden: ${topics.join(", ")}`), isError: true };
+        }
+        const update = { ...changes, ...(known && { topic: known }) };
+        if (Object.values(update).every((value) => value === undefined)) {
+          return { ...reply("Es fehlt, was geändert werden soll."), isError: true };
+        }
+        const { data, error } = await supabase
+          .from("items").update(update).eq("id", id).is("done_at", null)
+          .select(ITEM_COLUMNS).returns<Item[]>();
+        if (error?.code === "23505") {
+          return { ...reply("So ein Artikel steht schon offen auf der Liste. Es wurde nichts geändert."), isError: true };
+        }
+        if (error) return failure("Ändern", error);
+        if (!data[0]) return { ...reply("Dieser Artikel steht nicht offen auf der Liste."), isError: true };
+        return reply(`Geändert (${data[0].topic}):\n${describe(data[0])}`);
       },
     );
 
@@ -131,8 +215,8 @@ const handler = createMcpHandler(
     );
   },
   {
-    serverInfo: { name: "einkaufsliste", version: "0.1.0" },
-    instructions: "Gemeinsame Einkaufsliste eines Haushalts. Antworte kurz und auf Deutsch.",
+    serverInfo: { name: "einkaufsliste", version: "0.2.0" },
+    instructions: INSTRUCTIONS,
   },
 );
 

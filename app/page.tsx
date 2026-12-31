@@ -11,7 +11,7 @@ export default async function Page() {
   const { supabase, user } = await requireSession("/");
   const [open, done, { topics, products }] = await Promise.all([
     supabase.from("items").select(ITEM_COLUMNS).is("done_at", null)
-      // Gemeinsam Eingetragenes hat dieselbe Zeit. Ohne feste Reihenfolge tauschten die Zeilen beim Nachladen.
+      // Bei gleicher Zeit entscheidet die Kennung, sonst tauschten die Zeilen beim Nachladen.
       .order("created_at").order("id").returns<Item[]>(),
     supabase
       .from("items")

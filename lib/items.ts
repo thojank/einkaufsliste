@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { splitSpokenText } from "./spoken";
 import { guessTopic, namedTopic } from "./topics";
 
 export type Item = {
@@ -7,32 +8,26 @@ export type Item = {
   topic: string;
   note: string | null;
   link: string | null;
+  photos: string[];
   source: string;
   created_at: string;
   done_at: string | null;
 };
 
-export const ITEM_COLUMNS = "id, name, topic, note, link, source, created_at, done_at";
+export const ITEM_COLUMNS = "id, name, topic, note, link, photos, source, created_at, done_at";
 export const MAX_ITEMS = 50;
+export const MAX_NOTE = 2000;
+export const MAX_PHOTOS = 10;
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 
 export const newItemSchema = z.object({
   name: text(200),
   topic: text(50).optional(),
-  note: text(500).optional(),
+  note: text(MAX_NOTE).optional(),
   link: z.url({ protocol: /^https?$/ }).max(500).optional(),
 });
 export type NewItem = z.infer<typeof newItemSchema>;
-
-/** Macht aus „Milch, Brot und 2 Gurken“ drei Artikel. */
-export function splitSpokenText(spoken: string): string[] {
-  return spoken
-    .split(/\s*[,;\n]\s*|\s+und\s+/iu)
-    .map((part) => part.replace(/^und\s+/iu, "").replace(/[.!?\s]+$/u, "").trim())
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toLocaleUpperCase("de") + part.slice(1));
-}
 
 /**
  * Form, die die Datenbankfunktion erwartet. Ein genannter Laden gilt fest,

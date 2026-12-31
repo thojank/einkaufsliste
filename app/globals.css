@@ -9,6 +9,7 @@ body {
 main { padding-bottom: env(safe-area-inset-bottom); }
 main:focus { outline: none; }
 p { margin: 0; }
+.plain { margin: 0; padding-inline-start: var(--vianne-space-5); }
 .help, small { font: var(--v-font-help); color: var(--vianne-text-neutral-subtle); }
 .help a { color: inherit; }
 .stack { display: grid; gap: var(--vianne-space-4); }
@@ -31,6 +32,7 @@ p { margin: 0; }
   background: var(--vianne-surface-neutral-faint);
 }
 .add form { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: var(--vianne-space-2); }
+.add form.bulk { grid-template-columns: 1fr; }
 .suggestions {
   position: absolute;
   inset-inline: 0;
@@ -109,6 +111,39 @@ p { margin: 0; }
   border: var(--vianne-size-border-standard) dashed var(--vianne-border-neutral-subtle);
 }
 .tray-topic[data-over="true"] { background: var(--vianne-selection-surface-neutral-subtle); }
+
+/* Details und Fotos unter dem Namen, ein Tipp öffnet sie. */
+.extra {
+  flex-basis: 100%;
+  display: grid;
+  gap: var(--vianne-space-2);
+  padding: 0 var(--vianne-space-2) var(--vianne-space-3) var(--vianne-space-8);
+  border: 0;
+  background: none;
+  font: var(--v-font-help);
+  color: var(--vianne-text-neutral-subtle);
+  text-align: start;
+  cursor: pointer;
+}
+.note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.thumbs { display: flex; flex-wrap: wrap; gap: var(--vianne-space-2); }
+.thumbs img {
+  width: var(--vianne-size-control-touch-target);
+  height: var(--vianne-size-control-touch-target);
+  object-fit: cover;
+  border: var(--vianne-size-border-standard) solid var(--vianne-border-neutral-subtle);
+  border-radius: var(--vianne-radius-small);
+}
+.photos { display: grid; gap: var(--vianne-space-4); margin: 0; padding: 0; list-style: none; }
+.photos li { display: grid; justify-items: start; gap: var(--vianne-space-2); }
+.photos img { max-width: 100%; border-radius: var(--vianne-radius-medium); }
 
 .offer {
   flex-basis: 100%;

@@ -37,6 +37,14 @@
 
 Zum Testen: „Setz Kaffee auf die Einkaufsliste.“ Erst als Text, dann mit Sprache.
 
+Der Skill `skill/einkaufsliste/SKILL.md` sorgt für Rückfragen wie „Welche Marmelade, wieder Erdbeere?“. In der App liegt er unter Einstellungen als ZIP zum Herunterladen. Nach einer Änderung `npm run skill` ausführen, das packt das ZIP neu.
+
+- **Claude:** unter Plugins oder Anpassen bei Skills „Skill hochladen“, das ZIP wählen
+- **ChatGPT:** im Browser unter Plugins, Skills, Hinzufügen, vom Computer hochladen. Laut Berichten nicht in jedem Tarif verfügbar.
+- **Grok:** die Datei `SKILL.md` in einen Chat geben: „Speichere das als Skill.“
+
+Ohne Skill gelten die Kurzfassung in den Hinweisen des Konnektors und die Beschreibungen der Werkzeuge.
+
 ## 4. Siri
 
 1. In der App unter Einstellungen einen Schlüssel „iPhone“ anlegen und kopieren.

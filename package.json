@@ -13,6 +13,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run test/unit",
     "test:integration": "node --env-file=.env.local node_modules/vitest/vitest.mjs run test/integration",
+    "skill": "cd skill && rm -f ../public/einkaufsliste-skill.zip && zip -qrX ../public/einkaufsliste-skill.zip einkaufsliste",
     "db:key": "supabase gen signing-key --algorithm ES256 --yes",
     "db:start": "supabase start"
   },

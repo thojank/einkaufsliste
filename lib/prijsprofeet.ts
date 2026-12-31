@@ -7,7 +7,6 @@ const CHAINS = {
   aldi_nord: "Aldi Nord",
   denns: "Denns",
   penny: "Penny",
-  netto_de: "Netto (Hund)",
 };
 type Chain = keyof typeof CHAINS;
 

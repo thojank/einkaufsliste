@@ -19,8 +19,10 @@ export async function addItems(text: string, whole = false): Promise<FormState> 
     return { error: "Das ist zu lang. Bitte in mehreren Schritten eintragen." };
   }
   const { supabase } = await requireSession();
+  // Ohne Themen klappt das Eintragen trotzdem, nur „von Ikea“ wird dann nicht erkannt.
+  const { data: topics } = await supabase.from("topics").select("name");
   const { error } = await supabase.rpc("add_items", {
-    p_items: toDatabaseItems(names.map((name) => ({ name }))),
+    p_items: toDatabaseItems(names.map((name) => ({ name })), topics?.map((t) => t.name as string)),
     p_source: "app",
   });
   if (error) {

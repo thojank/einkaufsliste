@@ -20,7 +20,7 @@ Einrichten: [docs/einrichten.md](docs/einrichten.md)
 - `app/api/items/route.ts`: Eingang für Geräte mit eigenem Schlüssel
 - `app/oauth/consent/`: Zustimmung, wenn ein Assistent verbunden wird
 - `lib/catalog.ts`: allgemeiner Artikelkatalog für Vorschläge beim Tippen und für das Thema neuer Artikel.
-- `lib/prijsprofeet.ts`: Angebotspreise von Aldi Nord, Denns, Penny und Netto, alle sechs Stunden neu. `lib/offer-match.ts` ordnet sie Artikeln zu.
+- `lib/prijsprofeet.ts`: Angebotspreise von Aldi Nord, Denns und Penny, alle sechs Stunden neu. `lib/offer-match.ts` ordnet sie Artikeln zu.
 - `lib/suggest.ts`: Vorschläge, eigene Artikel zuerst, die häufigsten oben.
 - Tabelle `topics`: eigene Themen und ihre Reihenfolge. Ohne Einträge gelten die Themen des Katalogs.
 - Tabelle `products`: alles, was schon einmal auf der Liste stand, mit Thema, Häufigkeit und anderen Schreibweisen. Umsortieren merkt sie sich.

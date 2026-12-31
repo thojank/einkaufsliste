@@ -1,11 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { MAX_ITEMS, MAX_NOTE, toDatabaseItems } from "@/lib/items";
 import { isPhotoPath, PHOTO_BUCKET, photoPath } from "@/lib/photos";
 import { splitSpokenText } from "@/lib/spoken";
 import { requireSession } from "@/lib/supabase";
+import { VIEW_PARTS, type ViewPart } from "@/lib/view";
 
 export type FormState = { error?: string; key?: string };
 
@@ -145,4 +147,13 @@ export async function signOut() {
   const { supabase } = await requireSession();
   await supabase.auth.signOut({ scope: "local" });
   redirect("/login");
+}
+
+/** Blendet Preise oder Details auf diesem Gerät ein oder aus. */
+export async function setView(part: ViewPart, on: boolean): Promise<FormState> {
+  const store = await cookies();
+  store.set(z.enum(VIEW_PARTS).parse(part), z.boolean().parse(on) ? "an" : "aus", {
+    maxAge: 365 * 24 * 60 * 60, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production",
+  });
+  return {};
 }

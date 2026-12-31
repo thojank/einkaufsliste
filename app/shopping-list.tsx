@@ -14,10 +14,11 @@ import type { Offer } from "@/lib/offer-match";
 import { offerLink } from "@/lib/offers";
 import { photoUrl } from "@/lib/photos";
 import { topicOrder } from "@/lib/topics";
-import { type FormState, setDone, setTopic } from "./actions";
+import type { View, ViewPart } from "@/lib/view";
+import { type FormState, setDone, setTopic, setView } from "./actions";
 import { ItemDetails } from "./item-details";
 import {
-  Accordion, Banner, Button, EmptyState, Icon, IconButton, List, Menu, MenuItem, MenuLabel, Section,
+  Accordion, Banner, Button, EmptyState, Icon, IconButton, List, Menu, MenuItem, MenuLabel, Section, Switch,
 } from "./vianne";
 
 type Offers = Promise<Record<string, Offer[]>>;
@@ -27,9 +28,15 @@ const day = new Intl.DateTimeFormat("de-DE", {
   weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC",
 });
 
-function ItemOffers({ id, offers }: { id: string; offers: Offers }) {
+/** Klappt Zusätze unter dem Namen weich auf und zu. */
+function Fold({ open, late = false, children }: { open: boolean; late?: boolean; children: ReactNode }) {
+  return <div className="fold" data-open={open} data-late={late} inert={!open}><div>{children}</div></div>;
+}
+
+function ItemOffers({ id, offers, open }: { id: string; offers: Offers; open: boolean }) {
   const found = use(offers)[id] ?? [];
-  return found.map((offer) => {
+  if (found.length === 0) return null;
+  const rows = found.map((offer) => {
     const price = offer.bundle
       ? `${offer.bundle.quantity} für ${euro.format(offer.bundle.price)}`
       : euro.format(offer.price);
@@ -46,6 +53,7 @@ function ItemOffers({ id, offers }: { id: string; offers: Offers }) {
       <span key={offer.chain} className="offer">{text}</span>
     );
   });
+  return <Fold open={open} late>{rows}</Fold>;
 }
 
 /** So lange läuft das Zuklappen einer Zeile, siehe .collapse in globals.css. */
@@ -225,9 +233,9 @@ function useEdgeScroll(active: boolean) {
 }
 
 type Change = { id: string; topic?: string };
-type Props = { open: Item[]; done: Item[]; topics: string[]; offers: Offers };
+type Props = { open: Item[]; done: Item[]; topics: string[]; view: View; offers: Offers };
 
-export function ShoppingList({ open, done, topics, offers }: Props) {
+export function ShoppingList({ open, done, topics, view, offers }: Props) {
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [, startTransition] = useTransition();
@@ -235,6 +243,8 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
   const [changes, change] = useOptimistic<Change[], Change>([], (all, next) => [...all, next]);
   const toggled = changes.filter((c) => !c.topic).map((c) => c.id);
   const moved = new Map(changes.flatMap((c) => (c.topic ? [[c.id, c.topic] as const] : [])));
+
+  const [shown, showPart] = useOptimistic<View, Partial<View>>(view, (all, next) => ({ ...all, ...next }));
 
   const [detailed, setDetailed] = useState<string>();
   const [menu, setMenu] = useState<string>();
@@ -265,9 +275,9 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
     };
   }, [router]);
 
-  function run(action: () => Promise<FormState>, next: Change) {
+  function run(action: () => Promise<FormState>, show: () => void) {
     startTransition(async () => {
-      change(next);
+      show();
       try {
         // Die neue Liste erscheint erst nach der Aktion. So kann die Zeile vorher in Ruhe zuklappen.
         const [result] = await Promise.all([action(), new Promise((done) => setTimeout(done, LEAVE_MS))]);
@@ -281,7 +291,11 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
   function move(item: Item, topic: string) {
     // Die Zeile entsteht im neuen Thema neu, deshalb schließt sich das Menü nicht von allein.
     setMenu(undefined);
-    if (topic !== item.topic) run(() => setTopic(item.id, topic), { id: item.id, topic });
+    if (topic !== item.topic) run(() => setTopic(item.id, topic), () => change({ id: item.id, topic }));
+  }
+
+  function toggleView(part: ViewPart, on: boolean) {
+    run(() => setView(part, on), () => showPart({ [part]: on }));
   }
 
   // Ein verschobener Artikel klappt am alten Platz zu und gleichzeitig am neuen auf.
@@ -302,7 +316,8 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
 
   const row = (item: Row) => {
     const isDone = (item.done_at !== null) !== toggled.includes(item.id);
-    const toggle = () => run(() => setDone(item.id, item.done_at === null), { id: item.id });
+    const toggle = () => run(() => setDone(item.id, item.done_at === null), () => change({ id: item.id }));
+    const hasDetails = Boolean(item.note) || item.photos.length > 0;
     return (
       <li
         key={item.id}
@@ -332,6 +347,7 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
           </Checkbox>
           <button type="button" className="open" aria-haspopup="dialog" onClick={() => setDetailed(item.id)}>
             <span className="item-name">{item.name}</span>
+            {hasDetails && !shown.details && <Icon iconName="paperclip" role="img" aria-label="mit Details" />}
           </button>
           <span className="item-actions">
             {item.link && <Button variant="link" size="small" href={item.link} target="_blank" rel="noreferrer">Link</Button>}
@@ -369,21 +385,23 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
               </>
             )}
           </span>
-          {(item.note || item.photos.length > 0) && (
-            <button type="button" className="extra" onClick={() => setDetailed(item.id)}>
-              {item.note && <span className="note">{item.note}</span>}
-              {item.photos.length > 0 && (
-                <span className="thumbs">
-                  {item.photos.map((path, index) => (
-                    <img key={path} src={photoUrl(path)} alt={`Foto ${index + 1} zu ${item.name}`} loading="lazy" draggable={false} />
-                  ))}
-                </span>
-              )}
-            </button>
+          {hasDetails && (
+            <Fold open={shown.details}>
+              <button type="button" className="extra" onClick={() => setDetailed(item.id)}>
+                {item.note && <span className="note">{item.note}</span>}
+                {item.photos.length > 0 && (
+                  <span className="thumbs">
+                    {item.photos.map((path, index) => (
+                      <img key={path} src={photoUrl(path)} alt={`Foto ${index + 1} zu ${item.name}`} loading="lazy" draggable={false} />
+                    ))}
+                  </span>
+                )}
+              </button>
+            </Fold>
           )}
           {!item.done_at && (
             <Suspense>
-              <ItemOffers id={item.id} offers={offers} />
+              <ItemOffers id={item.id} offers={offers} open={shown.preise} />
             </Suspense>
           )}
         </Grab>
@@ -421,6 +439,12 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
       }}
     >
       {error && <Banner kind="error" title={error} live />}
+      {open.length > 0 && (
+        <div className="view" role="group" aria-label="Anzeigen">
+          <Switch checked={shown.preise} onChange={(event) => toggleView("preise", event.target.checked)}>Preise</Switch>
+          <Switch checked={shown.details} onChange={(event) => toggleView("details", event.target.checked)}>Details</Switch>
+        </div>
+      )}
       {groups.length === 0 && <EmptyState title="Nichts offen">Schreib oben, was Ihr braucht.</EmptyState>}
       {groups.length > 0 && (
         <div>
@@ -449,9 +473,13 @@ export function ShoppingList({ open, done, topics, offers }: Props) {
           Antippen öffnet Details und Fotos, das Kästchen hakt ab.{" "}
           <span className="touch-only">Nach rechts wischen hakt auch ab, nach links wählst Du das Thema. </span>
           Zum Verschieben einen Artikel gedrückt halten und in ein anderes Thema ziehen.{" "}
-          Preise von Aldi Nord, Denns und Penny: Angebote über{" "}
-          <a href="https://www.prijsprofeet.de" target="_blank" rel="noreferrer">PrijsProfeet</a>.
-          {" "}% sucht bei MeinProspekt, auch bei Lidl, Rewe und anderen.
+          {shown.preise && (
+            <>
+              Preise von Aldi Nord, Denns und Penny: Angebote über{" "}
+              <a href="https://www.prijsprofeet.de" target="_blank" rel="noreferrer">PrijsProfeet</a>.{" "}
+            </>
+          )}
+          % sucht bei MeinProspekt, auch bei Lidl, Rewe und anderen.
         </p>
       )}
 
